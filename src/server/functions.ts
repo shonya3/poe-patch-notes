@@ -20,6 +20,8 @@ const POE2_TAG_NAMES: Record<string, string> = {
   announcement: "News",
   "patch-notes": "Patch Notes",
 };
+/** Page size used by the pathofexile2.com community API. */
+const POE2_POSTS_PER_PAGE = 40;
 const stripHost = (u: string) => new URL(u).pathname;
 
 async function fetchForumHtml(url: string): Promise<string> {
@@ -41,9 +43,8 @@ async function fetchPoe2ForumThreads(
   tagId: string,
   page: number,
 ): Promise<{ threads: ThreadLink[]; forumName: string | null }> {
-  const limit = 40;
-  const offset = (page - 1) * limit;
-  const url = `${POE2_API_BASE}/posts?limit=${limit}&offset=${offset}&sort=new&tags%5B%5D=${encodeURIComponent(tagId)}`;
+  const offset = (page - 1) * POE2_POSTS_PER_PAGE;
+  const url = `${POE2_API_BASE}/posts?limit=${POE2_POSTS_PER_PAGE}&offset=${offset}&sort=new&tags%5B%5D=${encodeURIComponent(tagId)}`;
   const cache = await caches.open("parsed-forum");
 
   const cached = await cache.match(url);
