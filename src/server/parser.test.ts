@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { cleanThreadHtml, parseForumDate } from "./parser";
+import {
+  cleanThreadHtml,
+  parseForumDate,
+  parsePoe2Post,
+  parsePoe2ThreadList,
+  proseMirrorToHtml,
+  type ProseMirrorNode,
+} from "./parser";
 
 describe("cleanThreadHtml", () => {
   function tocHrefs(html: string): Record<string, string> {
@@ -139,5 +146,164 @@ describe("parseForumDate", () => {
     it("returns empty for garbage string", () => {
       expect(parseForumDate("ru", "не дата")).toBe("");
     });
+  });
+});
+
+describe("proseMirrorToHtml", () => {
+  const doc: ProseMirrorNode = {
+    type: "doc",
+    content: [
+      {
+        type: "heading",
+        attrs: { level: 1 },
+        content: [{ type: "text", text: "Content Update 1.0.0", marks: [{ type: "bold" }] }],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Alpha & " },
+          { type: "text", text: "<unsafe>", marks: [{ type: "bold" }] },
+          { type: "hardBreak" },
+          {
+            type: "text",
+            text: "site",
+            marks: [{ type: "link", attrs: { href: "https://pathofexile2.com" } }],
+          },
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [
+          {
+            type: "listItem",
+            content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }],
+          },
+        ],
+      },
+      {
+        type: "image",
+        attrs: { src: " https://web.poecdn.com/img.png ", alt: "Art" },
+      },
+    ],
+  };
+
+  it("renders headings, marks, lists and images", () => {
+    const { html, toc } = proseMirrorToHtml(doc);
+    expect(toc).toEqual([{ id: "contentupdate1.0.0", text: "Content Update 1.0.0", level: 1 }]);
+    expect(html).toContain(
+      '<h1 id="contentupdate1.0.0"><strong>Content Update 1.0.0</strong></h1>',
+    );
+    expect(html).toContain("Alpha &amp; <strong>&lt;unsafe&gt;</strong><br>");
+    expect(html).toContain('<a href="https://pathofexile2.com" target="_blank"');
+    expect(html).toContain("<ul><li><p>One</p></li></ul>");
+    expect(html).toContain('src="https://web.poecdn.com/img.png"');
+    expect(html).toContain('alt="Art"');
+  });
+
+  it("drops unsafe links and image URLs", () => {
+    const { html } = proseMirrorToHtml({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "click",
+              marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+            },
+            { type: "image", attrs: { src: "javascript:alert(1)" } },
+          ],
+        },
+      ],
+    });
+    expect(html).toBe("<p>click</p>");
+  });
+
+  it("renders datetime nodes with a machine-readable timestamp", () => {
+    const { html } = proseMirrorToHtml({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "datetime",
+              attrs: { date: "2026-12-11T19:00:00Z", timezone: "UTC" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain('<time datetime="2026-12-11T19:00:00.000Z">');
+  });
+
+  it("makes duplicate headings unique in the TOC", () => {
+    const { toc } = proseMirrorToHtml({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Changes" }] },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Changes" }] },
+      ],
+    });
+    expect(toc.map((item) => item.id)).toEqual(["changes", "changes-2"]);
+  });
+});
+
+describe("parsePoe2Post", () => {
+  it("extracts title, HTML, TOC and forum from the community API response", () => {
+    const result = parsePoe2Post({
+      data: {
+        id: 683,
+        title: "Content Update 1.0.0 - Path of Exile 2: Full Release",
+        tags: [{ id: "patch-notes", title: "Patch Notes" }],
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "heading",
+              attrs: { id: null, level: 2 },
+              content: [{ type: "text", text: "The Complete Six-Act Campaign" }],
+            },
+            { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+          ],
+        },
+      },
+      meta: {},
+    });
+
+    expect(result.title).toBe("Content Update 1.0.0 - Path of Exile 2: Full Release");
+    expect(result.subforumId).toBe("poe2-patch-notes");
+    expect(result.subforumName).toBe("Patch Notes");
+    expect(result.toc).toEqual([
+      { id: "thecompletesix-actcampaign", text: "The Complete Six-Act Campaign", level: 2 },
+    ]);
+    expect(result.html).toContain(">The Complete Six-Act Campaign</h2>");
+    expect(result.html).toContain("<p>Body</p>");
+  });
+});
+
+describe("parsePoe2ThreadList", () => {
+  it("prefixes post ids and converts dates to ISO", () => {
+    const threads = parsePoe2ThreadList({
+      data: [
+        {
+          id: 683,
+          title: "Content Update 1.0.0",
+          createTime: "2026-12-08T01:14:23+00:00",
+          author: { name: "Stacey_GGG#0000" },
+        },
+      ],
+      meta: { pagination: { total: 1 } },
+    });
+
+    expect(threads).toEqual([
+      {
+        id: "poe2-683",
+        title: "Content Update 1.0.0",
+        createdAt: "2026-12-08T01:14:23.000Z",
+        author: "Stacey_GGG#0000",
+      },
+    ]);
   });
 });

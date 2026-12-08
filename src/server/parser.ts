@@ -303,3 +303,318 @@ export function parseForumDate(lang: Lang, str: string): string {
     ),
   ).toISOString();
 }
+
+export interface ProseMirrorMark {
+  type: string;
+  attrs?: Record<string, unknown> | null;
+}
+
+export interface ProseMirrorNode {
+  type: string;
+  attrs?: Record<string, unknown> | null;
+  content?: ProseMirrorNode[];
+  text?: string;
+  marks?: ProseMirrorMark[];
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asNode(value: unknown): ProseMirrorNode | null {
+  const record = asRecord(value);
+  if (!record || typeof record.type !== "string") return null;
+  const attrs = asRecord(record.attrs);
+  const marks: ProseMirrorMark[] | undefined = Array.isArray(record.marks)
+    ? record.marks.flatMap((mark): ProseMirrorMark[] => {
+        const m = asRecord(mark);
+        if (!m || typeof m.type !== "string") return [];
+        return [{ type: m.type, attrs: asRecord(m.attrs) }];
+      })
+    : undefined;
+  return {
+    type: record.type,
+    attrs,
+    content: Array.isArray(record.content)
+      ? record.content
+          .map((child) => asNode(child))
+          .filter((child): child is ProseMirrorNode => child !== null)
+      : undefined,
+    text: typeof record.text === "string" ? record.text : undefined,
+    marks,
+  };
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeHref(value: unknown): string | null {
+  const href = typeof value === "string" ? value.trim() : "";
+  if (!href) return null;
+  return /^(https?:\/\/|mailto:|\/|#)/i.test(href) ? href : null;
+}
+
+function safeImageSrc(value: unknown): string | null {
+  const src = typeof value === "string" ? value.trim() : "";
+  if (!src) return null;
+  return /^(https?:\/\/|\/\/|\/)/i.test(src) ? src : null;
+}
+
+function textAlignAttr(attrs: Record<string, unknown> | null | undefined): string {
+  const align = typeof attrs?.textAlign === "string" ? attrs.textAlign : "";
+  return ["left", "center", "right", "justify"].includes(align)
+    ? ` style="text-align:${align}"`
+    : "";
+}
+
+function nodeText(node: ProseMirrorNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return " ";
+  return (node.content ?? []).map(nodeText).join("");
+}
+
+function renderMarks(html: string, marks: ProseMirrorMark[] | undefined): string {
+  for (const mark of marks ?? []) {
+    switch (mark.type) {
+      case "bold":
+        html = `<strong>${html}</strong>`;
+        break;
+      case "italic":
+        html = `<em>${html}</em>`;
+        break;
+      case "underline":
+        html = `<u>${html}</u>`;
+        break;
+      case "strike":
+        html = `<s>${html}</s>`;
+        break;
+      case "code":
+        html = `<code>${html}</code>`;
+        break;
+      case "highlight":
+        html = `<mark>${html}</mark>`;
+        break;
+      case "subscript":
+        html = `<sub>${html}</sub>`;
+        break;
+      case "superscript":
+        html = `<sup>${html}</sup>`;
+        break;
+      case "link": {
+        const href = safeHref(mark.attrs?.href);
+        if (href) {
+          html = `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer nofollow">${html}</a>`;
+        }
+        break;
+      }
+    }
+  }
+  return html;
+}
+
+interface ProseMirrorRenderContext {
+  toc: TocItem[];
+  usedIds: Set<string>;
+}
+
+function claimHeadingId(ctx: ProseMirrorRenderContext, text: string, preferred: unknown): string {
+  const preferredText = typeof preferred === "string" ? preferred.trim() : "";
+  const base = preferredText || slugify(text) || "section";
+  let id = base;
+  let n = 2;
+  while (ctx.usedIds.has(id)) id = `${base}-${n++}`;
+  ctx.usedIds.add(id);
+  return id;
+}
+
+function renderProseMirrorNode(node: ProseMirrorNode, ctx: ProseMirrorRenderContext): string {
+  switch (node.type) {
+    case "text":
+      return renderMarks(escapeHtml(node.text ?? ""), node.marks);
+    case "paragraph": {
+      const inner = (node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("");
+      return `<p${textAlignAttr(node.attrs)}>${inner}</p>`;
+    }
+    case "heading": {
+      const text = nodeText(node).trim();
+      if (!text) return "";
+      const level = Math.min(4, Math.max(1, Number(node.attrs?.level) || 2));
+      const id = claimHeadingId(ctx, text, node.attrs?.id);
+      const normalized = slugify(text);
+      if (normalized !== "tableofcontents" && normalized !== "содержание") {
+        ctx.toc.push({ id, text, level });
+      }
+      const inner = (node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("");
+      return `<h${level} id="${escapeHtml(id)}"${textAlignAttr(node.attrs)}>${inner}</h${level}>`;
+    }
+    case "hardBreak":
+      return "<br>";
+    case "bulletList":
+      return `<ul>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</ul>`;
+    case "orderedList": {
+      const start = Number(node.attrs?.start);
+      const startAttr = Number.isFinite(start) && start > 1 ? ` start="${start}"` : "";
+      return `<ol${startAttr}>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</ol>`;
+    }
+    case "listItem":
+      return `<li>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</li>`;
+    case "blockquote":
+      return `<blockquote>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</blockquote>`;
+    case "codeBlock": {
+      const language = typeof node.attrs?.language === "string" ? node.attrs.language.trim() : "";
+      const className = language ? ` class="language-${escapeHtml(language)}"` : "";
+      return `<pre><code${className}>${escapeHtml(nodeText(node))}</code></pre>`;
+    }
+    case "horizontalRule":
+      return "<hr>";
+    case "image": {
+      const src = safeImageSrc(node.attrs?.src);
+      if (!src) return "";
+      const alt = typeof node.attrs?.alt === "string" ? node.attrs.alt : "";
+      const title = typeof node.attrs?.title === "string" ? node.attrs.title : "";
+      const width = Number(node.attrs?.width);
+      const height = Number(node.attrs?.height);
+      const size =
+        (Number.isFinite(width) && width > 0 ? ` width="${width}"` : "") +
+        (Number.isFinite(height) && height > 0 ? ` height="${height}"` : "");
+      const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${titleAttr}${size} loading="lazy">`;
+    }
+    case "datetime": {
+      const date = typeof node.attrs?.date === "string" ? node.attrs.date : "";
+      const parsed = new Date(date);
+      if (isNaN(parsed.getTime())) return "";
+      const timeZone =
+        typeof node.attrs?.timeZone === "string"
+          ? node.attrs.timeZone
+          : typeof node.attrs?.timezone === "string"
+            ? node.attrs.timezone
+            : undefined;
+      let label: string;
+      try {
+        label = parsed.toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone,
+        });
+      } catch {
+        label = parsed.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+      }
+      return `<time datetime="${escapeHtml(parsed.toISOString())}">${escapeHtml(label)}</time>`;
+    }
+    case "youtube":
+    case "youtubeVideo": {
+      const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+      const videoId = src.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1];
+      if (!videoId) return "";
+      return `<div class="video-embed"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}" loading="lazy" allowfullscreen></iframe></div>`;
+    }
+    case "table":
+      return `<table><tbody>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</tbody></table>`;
+    case "tableRow":
+      return `<tr>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</tr>`;
+    case "tableHeader":
+    case "tableCell": {
+      const tag = node.type === "tableHeader" ? "th" : "td";
+      const colspan = Number(node.attrs?.colspan);
+      const rowspan = Number(node.attrs?.rowspan);
+      const span =
+        (Number.isFinite(colspan) && colspan > 1 ? ` colspan="${colspan}"` : "") +
+        (Number.isFinite(rowspan) && rowspan > 1 ? ` rowspan="${rowspan}"` : "");
+      return `<${tag}${span}>${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</${tag}>`;
+    }
+    case "taskList":
+      return `<ul class="task-list">${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</ul>`;
+    case "taskItem": {
+      const checked = node.attrs?.checked === true ? " checked" : "";
+      return `<li class="task-list-item"><input type="checkbox" disabled${checked}> ${(node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("")}</li>`;
+    }
+    case "mention": {
+      const label =
+        typeof node.attrs?.label === "string"
+          ? node.attrs.label
+          : typeof node.attrs?.id === "string"
+            ? node.attrs.id
+            : "";
+      return label ? `<span class="mention">@${escapeHtml(label)}</span>` : "";
+    }
+    default:
+      return (node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("");
+  }
+}
+
+export function proseMirrorToHtml(doc: ProseMirrorNode): { html: string; toc: TocItem[] } {
+  const ctx: ProseMirrorRenderContext = { toc: [], usedIds: new Set() };
+  const html = (doc.content ?? []).map((node) => renderProseMirrorNode(node, ctx)).join("");
+  return { html, toc: ctx.toc };
+}
+
+function parseIsoDate(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+export interface Poe2Post {
+  title: string | null;
+  html: string;
+  toc: TocItem[];
+  subforumId: string | null;
+  subforumName: string | null;
+}
+
+export function parsePoe2Post(json: unknown): Poe2Post {
+  const root = asRecord(json);
+  if (!root) return { title: null, html: "", toc: [], subforumId: null, subforumName: null };
+  const data = asRecord(root.data) ?? root;
+  const content = asNode(data.content);
+  const { html, toc } = content ? proseMirrorToHtml(content) : { html: "", toc: [] as TocItem[] };
+  const title = typeof data.title === "string" ? data.title.trim() || null : null;
+
+  const tags = Array.isArray(data.tags) ? data.tags : data.tags ? [data.tags] : [];
+  const tag = asRecord(tags[0]);
+  const tagId = typeof tag?.id === "string" ? tag.id : null;
+  const tagTitle = typeof tag?.title === "string" ? tag.title : null;
+
+  return {
+    title,
+    html,
+    toc,
+    subforumId: tagId ? `poe2-${tagId}` : null,
+    subforumName: tagTitle,
+  };
+}
+
+export function parsePoe2ThreadList(json: unknown): ThreadLink[] {
+  const root = asRecord(json);
+  if (!root) return [];
+  const items = Array.isArray(root.data) ? root.data : [];
+  const seen = new Set<string>();
+
+  return items
+    .map((value): ThreadLink | null => {
+      const item = asRecord(value);
+      if (!item) return null;
+      const rawId = item.id;
+      const id = typeof rawId === "number" || typeof rawId === "string" ? String(rawId) : "";
+      const title = typeof item.title === "string" ? item.title.trim() : "";
+      if (!id || !title || seen.has(id)) return null;
+      seen.add(id);
+      const author = asRecord(item.author);
+      return {
+        id: `poe2-${id}`,
+        title,
+        createdAt: parseIsoDate(item.createTime),
+        author: typeof author?.name === "string" ? author.name : null,
+      };
+    })
+    .filter((item): item is ThreadLink => item !== null);
+}

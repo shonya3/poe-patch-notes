@@ -69,6 +69,10 @@
 
   & li {
     margin-bottom: 4px;
+
+    & > p {
+      margin-bottom: 0;
+    }
   }
 
   & a {
@@ -84,6 +88,51 @@
     max-width: 100%;
     height: auto;
     margin: 12px 0;
+  }
+
+  & blockquote {
+    margin: 12px 0;
+    padding-left: 16px;
+    border-left: 3px solid var(--border);
+    color: var(--muted);
+  }
+
+  & hr {
+    margin: 20px 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  & pre {
+    margin-bottom: 12px;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  & code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+  }
+
+  & table {
+    width: 100%;
+    margin-bottom: 12px;
+    border-collapse: collapse;
+  }
+
+  & th,
+  & td {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+
+  & .video-embed iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
   }
 
   & a[href="#updatestopatchnotes"] {

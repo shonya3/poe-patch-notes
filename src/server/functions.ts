@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   cleanThreadHtml,
   extractForumName,
+  parsePoe2Post,
+  parsePoe2ThreadList,
   parseThreadList,
   type TocItem,
   type ThreadLink,
@@ -12,6 +14,12 @@ const FORUM_BASES = {
   en: "https://www.pathofexile.com/forum",
   ru: "https://ru.pathofexile.com/forum",
 } as const;
+const POE2_API_BASE = "https://pathofexile2.com/internal-api/community";
+const POE2_WEB_BASE = "https://pathofexile2.com/community/post";
+const POE2_TAG_NAMES: Record<string, string> = {
+  announcement: "News",
+  "patch-notes": "Patch Notes",
+};
 const stripHost = (u: string) => new URL(u).pathname;
 
 async function fetchForumHtml(url: string): Promise<string> {
@@ -19,11 +27,96 @@ async function fetchForumHtml(url: string): Promise<string> {
   return res.text();
 }
 
+async function fetchPoe2Json(url: string): Promise<unknown> {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "PatchNotes/1.0", Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`PoE2 API ${res.status} ${stripHost(url)}`);
+  return res.json();
+}
+
+const isPoe2ForumId = (forumId: string) => forumId.startsWith("poe2-");
+
+async function fetchPoe2ForumThreads(
+  tagId: string,
+  page: number,
+): Promise<{ threads: ThreadLink[]; forumName: string | null }> {
+  const limit = 40;
+  const offset = (page - 1) * limit;
+  const url = `${POE2_API_BASE}/posts?limit=${limit}&offset=${offset}&sort=new&tags%5B%5D=${encodeURIComponent(tagId)}`;
+  const cache = await caches.open("parsed-forum");
+
+  const cached = await cache.match(url);
+  if (cached) {
+    const json: Record<string, unknown> = await cached.json();
+    console.log(`[forum-cache] HIT ${stripHost(url)}`);
+    return {
+      threads: json.threads as ThreadLink[],
+      forumName: (json.forumName as string) ?? POE2_TAG_NAMES[tagId] ?? tagId,
+    };
+  }
+
+  console.log(`[forum-cache] MISS ${stripHost(url)}`);
+  const json = await fetchPoe2Json(url);
+  const threads = parsePoe2ThreadList(json);
+  const forumName = POE2_TAG_NAMES[tagId] ?? tagId;
+  const cachedRes = new Response(JSON.stringify({ threads, forumName }), {
+    headers: { "Cache-Control": "public, s-maxage=10" },
+  });
+  await cache.put(url, cachedRes);
+  console.log(`[forum-cache] STORE ${stripHost(url)}`);
+  return { threads, forumName };
+}
+
+async function fetchPoe2ThreadContent(threadId: string) {
+  const postId = threadId.match(/^poe2-(\d+)$/)?.[1];
+  if (!postId) throw new Error(`Invalid PoE2 post id: ${threadId}`);
+
+  const apiUrl = `${POE2_API_BASE}/posts/${postId}`;
+  const forumUrl = `${POE2_WEB_BASE}/${postId}`;
+  const cache = await caches.open("parsed-thread-v5");
+
+  const cached = await cache.match(apiUrl);
+  if (cached) {
+    const json: Record<string, unknown> = await cached.json();
+    console.log(`[thread-cache] HIT ${stripHost(apiUrl)} (${String(json.content).length} B)`);
+    return {
+      content: json.content as string,
+      toc: json.toc as TocItem[],
+      forumUrl,
+      subforumId: (json.subforumId as string) ?? null,
+      subforumName: (json.subforumName as string) ?? null,
+      title: (json.title as string) ?? null,
+    };
+  }
+
+  console.log(`[thread-cache] MISS ${stripHost(apiUrl)}`);
+  const raw = await fetchPoe2Json(apiUrl);
+  const parsed = parsePoe2Post(raw);
+  const payload = {
+    content: parsed.html,
+    toc: parsed.toc,
+    subforumId: parsed.subforumId,
+    subforumName: parsed.subforumName,
+    title: parsed.title,
+  };
+  const cachedRes = new Response(JSON.stringify(payload), {
+    headers: { "Cache-Control": "public, s-maxage=7200" },
+  });
+  await cache.put(apiUrl, cachedRes);
+  console.log(`[thread-cache] STORE ${stripHost(apiUrl)} (${parsed.html.length} B)`);
+  return { ...payload, forumUrl };
+}
+
 async function fetchForumThreads(
   forumId: string,
   lang: "en" | "ru",
   page: number,
 ): Promise<{ threads: ThreadLink[]; forumName: string | null }> {
+  if (isPoe2ForumId(forumId)) {
+    return fetchPoe2ForumThreads(forumId.slice("poe2-".length), page);
+  }
+
   const base = FORUM_BASES[lang];
   const url = `${base}/view-forum/${forumId}?page=${page}`;
   const cache = await caches.open("parsed-forum");
@@ -74,6 +167,8 @@ export type FeedThread = {
 };
 
 const LATEST_SOURCES = [
+  { forumId: "poe2-patch-notes", lang: "en", groupLabel: "PoE2", forumLabel: "Patch Notes" },
+  { forumId: "poe2-announcement", lang: "en", groupLabel: "PoE2", forumLabel: "News" },
   { forumId: "2212", lang: "en", groupLabel: "PoE2", forumLabel: "Patch Notes" },
   { forumId: "2272", lang: "ru", groupLabel: "PoE2", forumLabel: "Списки изменений" },
   { forumId: "2211", lang: "en", groupLabel: "PoE2", forumLabel: "News" },
@@ -116,8 +211,26 @@ export const getLatestThreads = createServerFn({ method: "GET" }).handler(async 
     }
   }
 
-  feed.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  return feed;
+  // The 1.0 patch notes exist both on pathofexile2.com and the legacy PoE2
+  // forum. Prefer the new site when the same title appears on both.
+  const deduped: FeedThread[] = [];
+  for (const item of feed) {
+    const itemMs = new Date(item.createdAt).getTime();
+    const duplicate = deduped.findIndex((kept) => {
+      if (item.groupLabel !== "PoE2" || kept.groupLabel !== "PoE2") return false;
+      if (kept.title.trim().toLowerCase() !== item.title.trim().toLowerCase()) return false;
+      if (item.id.startsWith("poe2-") === kept.id.startsWith("poe2-")) return false;
+      return Math.abs(new Date(kept.createdAt).getTime() - itemMs) < 7 * 24 * 60 * 60 * 1000;
+    });
+    if (duplicate === -1) {
+      deduped.push(item);
+    } else if (item.id.startsWith("poe2-")) {
+      deduped[duplicate] = item;
+    }
+  }
+
+  deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return deduped;
 });
 
 const ThreadContentSchema = object({
@@ -127,6 +240,10 @@ const ThreadContentSchema = object({
 export const getThreadContentFn = createServerFn({ method: "GET" })
   .inputValidator(ThreadContentSchema)
   .handler(async ({ data }) => {
+    if (data.threadId.startsWith("poe2-")) {
+      return fetchPoe2ThreadContent(data.threadId);
+    }
+
     const url = `${FORUM_BASES.en}/view-thread/${data.threadId}`;
     const cache = await caches.open("parsed-thread-v5");
 
@@ -147,9 +264,12 @@ export const getThreadContentFn = createServerFn({ method: "GET" })
     console.log(`[thread-cache] MISS ${stripHost(url)}`);
     const raw = await fetchForumHtml(url);
     const { html: content, toc, subforumId, subforumName, title } = cleanThreadHtml(raw);
-    const cachedRes = new Response(JSON.stringify({ content, toc, subforumId, subforumName, title }), {
-      headers: { "Cache-Control": "public, s-maxage=7200" },
-    });
+    const cachedRes = new Response(
+      JSON.stringify({ content, toc, subforumId, subforumName, title }),
+      {
+        headers: { "Cache-Control": "public, s-maxage=7200" },
+      },
+    );
     await cache.put(url, cachedRes);
     console.log(`[thread-cache] STORE ${stripHost(url)} (${content.length} B)`);
     return { content, toc, forumUrl: url, subforumId, subforumName, title };

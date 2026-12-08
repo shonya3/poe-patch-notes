@@ -38,6 +38,19 @@ const FORUM_GROUPS = [
     ],
   },
   {
+    label: "PoE2",
+    forums: [
+      {
+        name: "News",
+        opts: [{ id: "poe2-announcement", lang: "en" }],
+      },
+      {
+        name: "Patch Notes",
+        opts: [{ id: "poe2-patch-notes", lang: "en" }],
+      },
+    ],
+  },
+  {
     label: "PoE2 Early Access",
     forums: [
       {
@@ -131,22 +144,17 @@ function Home() {
                 <div key={forum.name} className={styles.formCard}>
                   <span className={styles.formName}>{forum.name}</span>
                   <div className={styles.formLangs}>
-                    <Link
-                      to="/forum/$forumId"
-                      search={{ page: 1, lang: "en" }}
-                      params={{ forumId: forum.opts.find((o) => o.lang === "en")!.id }}
-                      className={styles.formLangLink}
-                    >
-                      <span className={styles.formLangText}>EN</span>
-                    </Link>
-                    <Link
-                      to="/forum/$forumId"
-                      search={{ page: 1, lang: "ru" }}
-                      params={{ forumId: forum.opts.find((o) => o.lang === "ru")!.id }}
-                      className={styles.formLangLink}
-                    >
-                      <span className={styles.formLangText}>RU</span>
-                    </Link>
+                    {forum.opts.map((opt) => (
+                      <Link
+                        key={opt.lang}
+                        to="/forum/$forumId"
+                        search={{ page: 1, lang: opt.lang }}
+                        params={{ forumId: opt.id }}
+                        className={styles.formLangLink}
+                      >
+                        <span className={styles.formLangText}>{opt.lang.toUpperCase()}</span>
+                      </Link>
+                    ))}
                   </div>
                 </div>
               ))}
