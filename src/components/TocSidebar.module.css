@@ -40,7 +40,14 @@
   border-left: 2px solid transparent;
   transition:
     color 0.15s,
-    border-color 0.15s;
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.tocLink:hover {
+  color: var(--prose-heading-color);
+  border-left-color: var(--muted);
+  background-color: color-mix(in srgb, var(--muted) 10%, transparent);
 }
 
 .tocLink[href="#updatestopatchnotes"] {
