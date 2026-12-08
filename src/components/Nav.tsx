@@ -11,24 +11,9 @@ interface NavLink {
 const NAV_LINKS: NavLink[] = [
   {
     to: "/thread/$threadId",
-    params: { threadId: "4013680" },
-    label: "3.30 EN",
+    params: { threadId: "poe2-683" },
+    label: "1.0 EN",
   },
-  {
-    to: "/thread/$threadId",
-    params: { threadId: "3985332" },
-    label: "3.29 EN",
-  },
-  {
-    to: "/thread/$threadId",
-    params: { threadId: "3985346" },
-    label: "3.29 RU",
-  },
-  // {
-  //   to: "/thread/$threadId",
-  //   params: { threadId: PATCH_NOTES_THREAD_IDS["0.5.0_RU"] },
-  //   label: "0.5 RU",
-  // },
 ];
 
 export function Nav() {

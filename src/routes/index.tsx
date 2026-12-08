@@ -73,15 +73,10 @@ const FORUM_GROUPS = [
 
 const FEATURED_LINKS = [
   {
-    id: "4013680",
-    label: "3.30 Patch Notes — EN",
-    title: "Content Update 3.30.0 — Path of Exile: Covens of Umbra",
+    id: "poe2-683",
+    label: "1.0 Patch Notes — EN",
+    title: "Content Update 1.0.0 - Path of Exile 2: Full Release",
   },
-  // {
-  //   id: "4000889",
-  //   label: "0.5.5 Patch Notes — RU",
-  //   title: "Обновление 0.5.5 — Path of Exile 2: Запретные ритуалы",
-  // },
 ] as const;
 
 const FEED_GROUPS = ["PoE1", "PoE2"] as const;
