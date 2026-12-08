@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import styles from "./Nav.module.css";
 import { ThemeToggle } from "~/features/theme/ThemeToggle";
+import { PATCH_NOTES_0_5_EN_THREAD_ID, PATCH_NOTES_0_5_RU_THREAD_ID } from "~/consts";
 
 interface NavLink {
   to: string;
@@ -13,6 +14,16 @@ const NAV_LINKS: NavLink[] = [
     to: "/thread/$threadId",
     params: { threadId: "poe2-683" },
     label: "1.0 EN",
+  },
+  {
+    to: "/thread/$threadId",
+    params: { threadId: PATCH_NOTES_0_5_EN_THREAD_ID },
+    label: "0.5 EN",
+  },
+  {
+    to: "/thread/$threadId",
+    params: { threadId: PATCH_NOTES_0_5_RU_THREAD_ID },
+    label: "0.5 RU",
   },
 ];
 
