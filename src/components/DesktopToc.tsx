@@ -1,0 +1,139 @@
+import { useEffect, useRef } from "react";
+import type { TocItem } from "~/server/parser";
+import { scrollToHeading } from "./useActiveHeading";
+import styles from "./DesktopToc.module.css";
+
+interface LinkMetrics {
+  /** Offset from the top of the scroll container's content. */
+  top: number;
+  bottom: number;
+}
+
+interface TocMetrics {
+  height: number;
+  links: Map<string, LinkMetrics>;
+}
+
+const emptyMetrics = (): TocMetrics => ({ height: 0, links: new Map() });
+
+export function DesktopToc({ items, activeId }: { items: TocItem[]; activeId: string }) {
+  const linksRef = useRef<HTMLElement>(null);
+  const metricsRef = useRef<TocMetrics>(emptyMetrics());
+  // Mirror `nav.scrollTop` so section changes never have to read layout.
+  const navScrollRef = useRef(0);
+
+  // Measure link offsets once and again only when the list itself resizes.
+  // This keeps the active-item effect from forcing layout on the huge article.
+  useEffect(() => {
+    const nav = linksRef.current;
+    if (!nav) return;
+
+    let mounted = true;
+
+    const measure = () => {
+      if (!mounted) return;
+      const navRect = nav.getBoundingClientRect();
+      const scrollTop = nav.scrollTop;
+      navScrollRef.current = scrollTop;
+      const links = new Map<string, LinkMetrics>();
+
+      for (const link of nav.querySelectorAll<HTMLElement>("a[data-toc-link]")) {
+        const id = link.dataset.tocLink;
+        if (!id) continue;
+        const rect = link.getBoundingClientRect();
+        links.set(id, {
+          top: rect.top - navRect.top + scrollTop,
+          bottom: rect.bottom - navRect.top + scrollTop,
+        });
+      }
+
+      metricsRef.current = { height: nav.clientHeight, links };
+    };
+
+    measure();
+
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(nav);
+    // Font loading can change line wrapping without resizing the nav box.
+    document.fonts.ready.then(measure);
+
+    return () => {
+      mounted = false;
+      resizeObserver.disconnect();
+    };
+  }, []);
+
+  // Track manual scrolling of the list without reading it back later.
+  useEffect(() => {
+    const nav = linksRef.current;
+    if (!nav) return;
+    const onScroll = () => {
+      navScrollRef.current = nav.scrollTop;
+    };
+    nav.addEventListener("scroll", onScroll, { passive: true });
+    return () => nav.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Keep the highlighted section visible inside the scrollable list.
+  useEffect(() => {
+    const nav = linksRef.current;
+    if (!nav) return;
+    if (!activeId) {
+      navScrollRef.current = 0;
+      nav.scrollTop = 0;
+      return;
+    }
+
+    // Wait for scrolling to settle: adjusting the list on every heading would
+    // force a layout per section while still producing the same end state.
+    const timer = window.setTimeout(() => {
+      const { height, links } = metricsRef.current;
+      const link = links.get(activeId);
+      if (!link) return;
+
+      const scrollTop = navScrollRef.current;
+      if (link.top < scrollTop) {
+        const next = Math.max(0, link.top - 8);
+        navScrollRef.current = next;
+        nav.scrollTop = next;
+      } else if (link.bottom > scrollTop + height) {
+        const next = link.bottom - height + 8;
+        navScrollRef.current = next;
+        nav.scrollTop = next;
+      }
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [activeId]);
+
+  return (
+    <aside className={styles.toc}>
+      <div className={styles.tocInner}>
+        <div className={styles.tocLabel}>On this page</div>
+        <nav ref={linksRef} className={styles.tocLinks} aria-label="Sections">
+          {items.map((item) => {
+            const levelClass =
+              item.level === 1 ? styles.tocH1 : item.level === 2 ? styles.tocH2 : styles.tocH3;
+            const isActive = activeId === item.id;
+            return (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                data-toc-link={item.id}
+                className={`${styles.tocLink} ${levelClass}${isActive ? ` ${styles.active}` : ""}`}
+                aria-current={isActive ? "location" : undefined}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  scrollToHeading(item.id);
+                }}
+              >
+                {item.text}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+    </aside>
+  );
+}

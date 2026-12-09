@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, object, picklist } from "valibot";
 import { getThreadContentFn } from "~/server/functions";
-import { TocSidebar } from "~/components/TocSidebar";
+import { MobileToc } from "~/components/MobileToc";
+import { DesktopToc } from "~/components/DesktopToc";
+import { useActiveHeading } from "~/components/useActiveHeading";
 import { PATCH_NOTES_0_5_THREAD_IDS } from "~/consts";
 import threadProseCss from "./thread-prose.css?url";
 
@@ -30,6 +32,8 @@ export const Route = createFileRoute("/thread/$threadId")({
 
 function ThreadPage() {
   const { content, toc, forumUrl, subforumId, subforumName, lang } = Route.useLoaderData();
+  const activeId = useActiveHeading(toc);
+
   return (
     <div className="container thread-layout">
       <div className="thread-content">
@@ -48,7 +52,12 @@ function ThreadPage() {
         </a>
         <div dangerouslySetInnerHTML={{ __html: content }} />
       </div>
-      {toc.length > 0 && <TocSidebar items={toc} />}
+      {toc.length > 0 && (
+        <>
+          <DesktopToc items={toc} activeId={activeId} />
+          <MobileToc items={toc} activeId={activeId} />
+        </>
+      )}
     </div>
   );
 }

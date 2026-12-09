@@ -5,6 +5,13 @@
   max-width: 960px;
 }
 
+@media (max-width: 768px) {
+  /* Keep the floating contents button from covering the last lines. */
+  .thread-layout {
+    padding-bottom: 72px;
+  }
+}
+
 .thread-layout .thread-content {
   flex: 1;
   min-width: 0;
@@ -37,6 +44,8 @@
 }
 
 .thread-content {
+  overflow-wrap: break-word;
+
   & h1,
   & h2,
   & h3 {

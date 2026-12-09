@@ -13,9 +13,14 @@
 .tocInner {
   position: sticky;
   top: 68px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 68px - 24px);
+  max-height: calc(100dvh - 68px - 24px);
 }
 
 .tocLabel {
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -28,6 +33,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
 }
 
 .tocLink {
@@ -54,12 +64,12 @@
   color: var(--green);
 }
 
-.tocLink:global(.active) {
+.tocLink.active {
   color: var(--link);
   border-left-color: var(--link);
 }
 
-.tocLink[href="#updatestopatchnotes"]:global(.active) {
+.tocLink[href="#updatestopatchnotes"].active {
   border-left-color: var(--green);
 }
 
