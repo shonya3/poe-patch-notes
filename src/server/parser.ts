@@ -475,6 +475,10 @@ function renderProseMirrorNode(node: ProseMirrorNode, ctx: ProseMirrorRenderCont
     }
     case "horizontalRule":
       return "<hr>";
+    case "spoiler": {
+      const inner = (node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("");
+      return `<details class="spoiler"><summary>Spoiler</summary><div class="spoiler-content">${inner}</div></details>`;
+    }
     case "image": {
       const src = safeImageSrc(node.attrs?.src);
       if (!src) return "";

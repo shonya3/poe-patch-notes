@@ -238,6 +238,21 @@ describe("proseMirrorToHtml", () => {
     expect(html).toContain('<time datetime="2026-12-11T19:00:00.000Z">');
   });
 
+  it("renders spoiler nodes as collapsible details", () => {
+    const { html } = proseMirrorToHtml({
+      type: "doc",
+      content: [
+        {
+          type: "spoiler",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Hidden" }] }],
+        },
+      ],
+    });
+    expect(html).toBe(
+      '<details class="spoiler"><summary>Spoiler</summary><div class="spoiler-content"><p>Hidden</p></div></details>',
+    );
+  });
+
   it("makes duplicate headings unique in the TOC", () => {
     const { toc } = proseMirrorToHtml({
       type: "doc",

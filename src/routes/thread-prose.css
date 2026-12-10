@@ -112,6 +112,49 @@
     border-top: 1px solid var(--border);
   }
 
+  & .spoiler {
+    margin: 8px 0 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  & .spoiler > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--prose-heading-color);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "Show";
+      font-weight: 500;
+      color: var(--link);
+    }
+  }
+
+  & .spoiler[open] > summary::after {
+    content: "Hide";
+  }
+
+  & .spoiler-content {
+    padding: 0 12px 12px;
+
+    & > :first-child {
+      margin-top: 0;
+    }
+  }
+
   & pre {
     margin-bottom: 12px;
     padding: 12px;

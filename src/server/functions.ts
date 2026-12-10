@@ -76,7 +76,7 @@ async function fetchPoe2ThreadContent(threadId: string) {
 
   const apiUrl = `${POE2_API_BASE}/posts/${postId}`;
   const forumUrl = `${POE2_WEB_BASE}/${postId}`;
-  const cache = await caches.open("parsed-thread-v5");
+  const cache = await caches.open("parsed-thread-v6");
 
   const cached = await cache.match(apiUrl);
   if (cached) {
@@ -247,7 +247,7 @@ export const getThreadContentFn = createServerFn({ method: "GET" })
     }
 
     const url = `${FORUM_BASES.en}/view-thread/${data.threadId}`;
-    const cache = await caches.open("parsed-thread-v5");
+    const cache = await caches.open("parsed-thread-v6");
 
     const cached = await cache.match(url);
     if (cached) {

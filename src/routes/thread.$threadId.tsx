@@ -1,9 +1,8 @@
+import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, object, picklist } from "valibot";
 import { getThreadContentFn } from "~/server/functions";
-import { MobileToc } from "~/features/toc/MobileToc";
-import { DesktopToc } from "~/features/toc/DesktopToc";
-import { useActiveHeading } from "~/features/toc/useActiveHeading";
+import { Toc } from "~/features/toc/Toc";
 import { PATCH_NOTES_0_5_THREAD_IDS } from "~/consts";
 import threadProseCss from "./thread-prose.css?url";
 
@@ -32,7 +31,8 @@ export const Route = createFileRoute("/thread/$threadId")({
 
 function ThreadPage() {
   const { content, toc, forumUrl, subforumId, subforumName, lang } = Route.useLoaderData();
-  const activeId = useActiveHeading(toc);
+
+  const contentHtml = useMemo(() => ({ __html: content }), [content]);
 
   return (
     <div className="container thread-layout">
@@ -50,14 +50,9 @@ function ThreadPage() {
         <a href={forumUrl} className="forum-link" target="_blank">
           View on forum →
         </a>
-        <div dangerouslySetInnerHTML={{ __html: content }} />
+        <div dangerouslySetInnerHTML={contentHtml} />
       </div>
-      {toc.length > 0 && (
-        <>
-          <DesktopToc items={toc} activeId={activeId} />
-          <MobileToc items={toc} activeId={activeId} />
-        </>
-      )}
+      {toc.length > 0 && <Toc items={toc} />}
     </div>
   );
 }
