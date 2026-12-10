@@ -1,5 +1,5 @@
 import type { TocItem } from "~/server/parser";
-import type { TocGroup } from "./mobileTocGroups";
+import type { TocGroup } from "./tocGroups";
 import styles from "./MobileToc.module.css";
 
 interface MobileTocListProps {

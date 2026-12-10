@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TocItem } from "~/server/parser";
 import { scrollToHeading } from "./useActiveHeading";
-import { groupItems } from "./mobileTocGroups";
+import { groupItems } from "./tocGroups";
+import { useTocExpansion } from "./useTocExpansion";
 import { MobileTocList } from "./MobileTocList";
 import { prefersReducedMotion, useSheetDrag } from "./useSheetDrag";
 import styles from "./MobileToc.module.css";
@@ -19,9 +20,10 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
   const [query, setQuery] = useState("");
   // Height to hold while filtering, captured before the first keystroke.
   const [searchHeight, setSearchHeight] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const groups = useMemo(() => groupItems(items), [items]);
+  const { expanded, toggleGroup } = useTocExpansion({ groups, activeId, enabled: open });
+  const title = items.find((item) => item.level === 1)?.text ?? "On this page";
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = normalizedQuery
     ? items.filter((item) => item.level > 1 && item.text.toLowerCase().includes(normalizedQuery))
@@ -84,15 +86,6 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
     selectHeading(id);
   };
 
-  const toggleGroup = (id: string) => {
-    setExpanded((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   // Lock the page while the sheet is open.
   useEffect(() => {
     if (!open) return;
@@ -129,23 +122,9 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
     return () => media.removeEventListener("change", onChange);
   }, []);
 
-  // Expand the group that contains the current section.
+  // Wait for the expansion to render before scrolling the active item into view.
   useEffect(() => {
-    if (!open || !activeId) return;
-    const group = groups.find(
-      (candidate) =>
-        candidate.item.id === activeId || candidate.children.some((child) => child.id === activeId),
-    );
-    if (!group?.children.length) return;
-
-    setExpanded((previous) => {
-      if (previous.has(group.item.id)) return previous;
-      const next = new Set(previous);
-      next.add(group.item.id);
-      return next;
-    });
-
-    // Wait for the expansion to render before scrolling.
+    if (!open) return;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(scrollActiveIntoView);
@@ -154,14 +133,7 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, [open, activeId, groups, scrollActiveIntoView]);
-
-  // Scroll the current section into view inside the sheet.
-  useEffect(() => {
-    if (!open) return;
-    const frame = window.requestAnimationFrame(scrollActiveIntoView);
-    return () => window.cancelAnimationFrame(frame);
-  }, [open, scrollActiveIntoView]);
+  }, [open, activeId, scrollActiveIntoView]);
 
   // Scroll after the sheet has closed and the body scroll lock is released.
   useEffect(() => {
@@ -243,7 +215,7 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
 
             <div className={styles.header}>
               <h2 id="mobile-toc-title" className={styles.title}>
-                On this page
+                {title}
               </h2>
               <button
                 type="button"
