@@ -26,6 +26,17 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/\s+/g, "");
 }
 
+// The forum authors mark the "Updates to Patch Notes" section as a subheading,
+// which would make it look like a child of the section above it in the TOC.
+// It is a top-level section, so promote it to the level used by the other
+// top-level sections.
+const TOP_LEVEL_TOC_HEADINGS = new Set(["updatedpatchnotes", "updatestopatchnotes"]);
+
+function tocLevel(text: string, level: number): number {
+  const key = text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return TOP_LEVEL_TOC_HEADINGS.has(key) ? 2 : level;
+}
+
 export function cleanThreadHtml(raw: string): {
   html: string;
   toc: TocItem[];
@@ -93,7 +104,7 @@ export function cleanThreadHtml(raw: string): {
       claimId(el, id);
       keep.add("id");
       tocIds.add(id);
-      toc.push({ id, text, level: Number(tag[1]) });
+      toc.push({ id, text, level: tocLevel(text, Number(tag[1])) });
     }
 
     if (tag === "strong") {
@@ -110,7 +121,7 @@ export function cleanThreadHtml(raw: string): {
       claimId(el, id);
       keep.add("id");
       tocIds.add(id);
-      toc.push({ id, text, level: 3 });
+      toc.push({ id, text, level: tocLevel(text, 3) });
     }
 
     if (el.tagName === "A") keep.add("href");
@@ -450,7 +461,7 @@ function renderProseMirrorNode(node: ProseMirrorNode, ctx: ProseMirrorRenderCont
       const id = claimHeadingId(ctx, text, node.attrs?.id);
       const normalized = slugify(text);
       if (normalized !== "tableofcontents" && normalized !== "содержание") {
-        ctx.toc.push({ id, text, level });
+        ctx.toc.push({ id, text, level: tocLevel(text, level) });
       }
       const inner = (node.content ?? []).map((child) => renderProseMirrorNode(child, ctx)).join("");
       return `<h${level} id="${escapeHtml(id)}"${textAlignAttr(node.attrs)}>${inner}</h${level}>`;

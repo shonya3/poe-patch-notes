@@ -64,6 +64,23 @@ describe("cleanThreadHtml", () => {
     const { html } = cleanThreadHtml(raw);
     expect(tocHrefs(html)["Skill Gem Changes"]).toBe("#skillgemchanges");
   });
+
+  it("treats updates to patch notes as its own top-level section", () => {
+    const raw = `
+      <table><tr class="newsPost"><td><div class="content">
+        <h2>Content Update 0.5.0</h2>
+        <h3>Bug Fixes</h3>
+        <p>Body</p>
+        <h3>Updates to Patch Notes</h3>
+        <p>Updates</p>
+      </div></td></tr></table>`;
+    const { toc } = cleanThreadHtml(raw);
+    expect(toc.map((item) => [item.text, item.level])).toEqual([
+      ["Content Update 0.5.0", 2],
+      ["Bug Fixes", 3],
+      ["Updates to Patch Notes", 2],
+    ]);
+  });
 });
 
 describe("parseForumDate", () => {
@@ -262,6 +279,30 @@ describe("proseMirrorToHtml", () => {
       ],
     });
     expect(toc.map((item) => item.id)).toEqual(["changes", "changes-2"]);
+  });
+
+  it("promotes the updated patch notes heading to a top-level section", () => {
+    const { toc } = proseMirrorToHtml({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Bug Fixes" }] },
+        {
+          type: "heading",
+          attrs: { level: 3 },
+          content: [{ type: "text", text: "Bug Fixes - Items" }],
+        },
+        {
+          type: "heading",
+          attrs: { level: 3 },
+          content: [{ type: "text", text: "Updated Patch Notes:" }],
+        },
+      ],
+    });
+    expect(toc.map((item) => [item.text, item.level])).toEqual([
+      ["Bug Fixes", 2],
+      ["Bug Fixes - Items", 3],
+      ["Updated Patch Notes:", 2],
+    ]);
   });
 });
 
