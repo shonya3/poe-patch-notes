@@ -7,6 +7,7 @@ const FORUM_BASE: Record<string, string> = {
 
 async function fetchForumHtml(url: string): Promise<string> {
   const res = await fetch(url, { headers: { "User-Agent": "PatchNotes/1.0" } });
+  if (!res.ok) throw new Error(`PoE forum ${res.status} ${new URL(url).pathname}`);
   return res.text();
 }
 

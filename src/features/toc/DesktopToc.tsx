@@ -14,11 +14,9 @@ interface TocMetrics {
   links: Map<string, LinkMetrics>;
 }
 
-const emptyMetrics = (): TocMetrics => ({ height: 0, links: new Map() });
-
 export function DesktopToc({ items, activeId }: { items: TocItem[]; activeId: string }) {
   const linksRef = useRef<HTMLElement>(null);
-  const metricsRef = useRef<TocMetrics>(emptyMetrics());
+  const metricsRef = useRef<TocMetrics | null>(null);
   // Mirror `nav.scrollTop` so section changes never have to read layout.
   const navScrollRef = useRef(0);
 
@@ -87,7 +85,9 @@ export function DesktopToc({ items, activeId }: { items: TocItem[]; activeId: st
     // Wait for scrolling to settle: adjusting the list on every heading would
     // force a layout per section while still producing the same end state.
     const timer = window.setTimeout(() => {
-      const { height, links } = metricsRef.current;
+      const metrics = metricsRef.current;
+      if (!metrics) return;
+      const { height, links } = metrics;
       const link = links.get(activeId);
       if (!link) return;
 

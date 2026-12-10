@@ -26,6 +26,7 @@ const stripHost = (u: string) => new URL(u).pathname;
 
 async function fetchForumHtml(url: string): Promise<string> {
   const res = await fetch(url, { headers: { "User-Agent": "PatchNotes/1.0" } });
+  if (!res.ok) throw new Error(`PoE forum ${res.status} ${stripHost(url)}`);
   return res.text();
 }
 
@@ -151,7 +152,7 @@ const ForumThreadsSchema = object({
 });
 
 export const getForumThreadsFn = createServerFn({ method: "GET" })
-  .inputValidator(ForumThreadsSchema)
+  .validator(ForumThreadsSchema)
   .handler(async ({ data }) => {
     const { threads, forumName } = await fetchForumThreads(data.forumId, data.lang, data.page);
     return { threads, forumName, forumId: data.forumId, page: data.page, lang: data.lang };
@@ -239,7 +240,7 @@ const ThreadContentSchema = object({
 });
 
 export const getThreadContentFn = createServerFn({ method: "GET" })
-  .inputValidator(ThreadContentSchema)
+  .validator(ThreadContentSchema)
   .handler(async ({ data }) => {
     if (data.threadId.startsWith("poe2-")) {
       return fetchPoe2ThreadContent(data.threadId);

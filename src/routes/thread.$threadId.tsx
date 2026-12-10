@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, object, picklist } from "valibot";
 import { getThreadContentFn } from "~/server/functions";
-import { MobileToc } from "~/components/MobileToc";
-import { DesktopToc } from "~/components/DesktopToc";
-import { useActiveHeading } from "~/components/useActiveHeading";
+import { MobileToc } from "~/features/toc/MobileToc";
+import { DesktopToc } from "~/features/toc/DesktopToc";
+import { useActiveHeading } from "~/features/toc/useActiveHeading";
 import { PATCH_NOTES_0_5_THREAD_IDS } from "~/consts";
 import threadProseCss from "./thread-prose.css?url";
 

@@ -83,7 +83,7 @@ export function cleanThreadHtml(raw: string): {
 
   contentEl.querySelectorAll("h1,h2,h3,h4,a,img,strong").forEach((el) => {
     const tag = el.tagName.toLowerCase();
-    const keep: string[] = [];
+    const keep = new Set<string>();
 
     if (/^h[1-4]$/.test(tag)) {
       const text = el.text.trim();
@@ -91,7 +91,7 @@ export function cleanThreadHtml(raw: string): {
       const id = slugify(text);
       if (id === "tableofcontents" || id === "содержание" || tocIds.has(id)) return;
       claimId(el, id);
-      keep.push("id");
+      keep.add("id");
       tocIds.add(id);
       toc.push({ id, text, level: Number(tag[1]) });
     }
@@ -101,29 +101,29 @@ export function cleanThreadHtml(raw: string): {
       if (!text) return;
       const p = el.parentNode;
       if (!p) return;
+      const parentClass = p.getAttribute("class") ?? "";
       const isHeading =
-        (p.tagName === "P" && p.textContent.trim() === text) ||
-        (p.getAttribute("class") ?? "").includes("content");
+        (p.tagName === "P" && p.textContent.trim() === text) || parentClass.includes("content");
       if (!isHeading) return;
       const id = slugify(text);
       if (id === "tableofcontents" || id === "содержание" || tocIds.has(id)) return;
       claimId(el, id);
-      keep.push("id");
+      keep.add("id");
       tocIds.add(id);
       toc.push({ id, text, level: 3 });
     }
 
-    if (el.tagName === "A") keep.push("href");
+    if (el.tagName === "A") keep.add("href");
     if (el.tagName === "IMG") {
-      keep.push("src");
-      keep.push("alt");
+      keep.add("src");
+      keep.add("alt");
       const src = el.getAttribute("src") ?? "";
       const local = IMAGE_MAP[src];
       if (local) el.setAttribute("src", local);
     }
 
     for (const key of Object.keys(el.attributes)) {
-      if (!keep.includes(key)) el.removeAttribute(key);
+      if (!keep.has(key)) el.removeAttribute(key);
     }
   });
 

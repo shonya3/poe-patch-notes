@@ -10,10 +10,10 @@ const ForumSearchSchema = object({
 });
 
 export const Route = createFileRoute("/forum/$forumId")({
+  validateSearch: ForumSearchSchema,
   loaderDeps: ({ search: { page, lang } }) => ({ page, lang }),
   loader: ({ params, deps }) =>
     getForumThreadsFn({ data: { forumId: params.forumId, page: deps.page, lang: deps.lang } }),
-  validateSearch: ForumSearchSchema,
   component: ForumPage,
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.forumName ?? "Forum"} — PoE Patch Notes` }],
