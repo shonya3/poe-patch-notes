@@ -1,4 +1,4 @@
-import styles from "./feed-skeleton.module.css";
+import styles from "./FeedSkeleton.module.css";
 
 export function FeedSkeleton({ items }: { items: number }) {
   return (

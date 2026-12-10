@@ -1,11 +1,8 @@
-import { useState } from "react";
-import { Await, createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import styles from "./index.module.css";
 import { FeaturedLink } from "~/components/featured-thread-link";
-import { GroupFilter } from "~/components/GroupFilter";
-import { LatestFeedItem } from "~/components/LatestFeedItem";
-import { getLatestThreads, type FeedThread } from "~/server/functions";
-import { FeedSkeleton } from "~/components/feed-skeleton";
+import { LatestSection } from "~/features/feed/LatestSection";
+import { getLatestThreads } from "~/server/functions";
 
 export const Route = createFileRoute("/")({
   loader: async () => ({
@@ -79,58 +76,20 @@ const FEATURED_LINKS = [
   },
 ] as const;
 
-const FEED_GROUPS = ["PoE1", "PoE2"] as const;
-const SHOW_N_LATEST = 5;
-
 function Home() {
   const { feedPromise } = Route.useLoaderData();
-  const [active, setActive] = useState<Set<string>>(() => new Set(FEED_GROUPS));
-  const toggle = (g: string) => {
-    const next = new Set(active);
-    if (next.has(g)) next.delete(g);
-    else next.add(g);
-    setActive(next);
-  };
 
   return (
-    <div className="container">
-      <section className={styles.section}>
-        <h2 className={styles.forumsHeading}>Featured</h2>
+    <div className={`container ${styles.page}`}>
+      <section>
+        <h2 className="section-heading">Featured</h2>
         {FEATURED_LINKS.map(({ id, label, title }) => (
           <FeaturedLink key={id} id={id} label={label} title={title} />
         ))}
       </section>
-      <section className={styles.section}>
-        <h2 className={styles.forumsHeading}>Latest</h2>
-        <GroupFilter groups={FEED_GROUPS} active={active} onToggle={toggle} />
-        <Await promise={feedPromise} fallback={<FeedSkeleton items={SHOW_N_LATEST} />}>
-          {(feed) => {
-            const filtered = feed.filter((t) => active.has(t.groupLabel));
-            const preview = filtered.slice(0, SHOW_N_LATEST);
-
-            return (
-              <>
-                {filtered.length === 0 ? (
-                  <p className={styles.empty}>No threads found in the last 30 days.</p>
-                ) : (
-                  <>
-                    <ul className={styles.feed}>
-                      {preview.map((t: FeedThread) => (
-                        <LatestFeedItem key={`${t.lang}-${t.id}`} t={t} />
-                      ))}
-                    </ul>
-                    <Link to="/latest" className={styles.viewAll}>
-                      View all →
-                    </Link>
-                  </>
-                )}
-              </>
-            );
-          }}
-        </Await>
-      </section>
-      <section className={styles.section}>
-        <h2 className={styles.forumsHeading}>Forums</h2>
+      <LatestSection feedPromise={feedPromise} />
+      <section>
+        <h2 className="section-heading">Forums</h2>
         {FORUM_GROUPS.map((group) => (
           <div key={group.label} className={styles.forumGroup}>
             <h3 className={styles.groupHeading}>{group.label}</h3>

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import styles from "./latest.module.css";
-import { GroupFilter } from "~/components/GroupFilter";
-import { LatestFeedItem } from "~/components/LatestFeedItem";
+import { GroupFilter } from "~/features/feed/GroupFilter";
+import { LatestFeedItem } from "~/features/feed/LatestFeedItem";
 import { getLatestThreads, type FeedThread } from "~/server/functions";
 
 export const Route = createFileRoute("/latest")({

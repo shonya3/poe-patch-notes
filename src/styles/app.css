@@ -73,3 +73,12 @@ h1 {
   font-weight: 700;
   margin-bottom: 20px;
 }
+
+.section-heading {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}

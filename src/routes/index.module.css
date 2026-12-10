@@ -1,25 +1,4 @@
-.feed {
-  list-style: none;
-}
-
-.empty {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.viewAll {
-  display: inline-block;
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--muted);
-  text-decoration: none;
-
-  &:hover {
-    color: var(--link);
-  }
-}
-
-.section + .section {
+.page > * + * {
   margin-top: 2.5rem;
 }
 
@@ -27,15 +6,6 @@
   & + & {
     margin-top: 12px;
   }
-}
-
-.forumsHeading {
-  font-size: 15px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin-bottom: 8px;
 }
 
 .groupHeading {

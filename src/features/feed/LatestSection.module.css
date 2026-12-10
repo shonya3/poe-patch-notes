@@ -1,0 +1,20 @@
+.feed {
+  list-style: none;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.viewAll {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--link);
+  }
+}
