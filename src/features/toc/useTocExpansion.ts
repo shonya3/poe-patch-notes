@@ -22,6 +22,8 @@ export function useTocExpansion({
   // Groups opened by the watcher (as opposed to the user) so they can be
   // closed again once the active section moves elsewhere.
   const autoExpandedRef = useRef<Set<string>>(new Set());
+  // Groups the user expanded explicitly; these are never auto-collapsed.
+  const manualExpandedRef = useRef<Set<string>>(new Set());
 
   const expandGroup = useCallback((id: string) => {
     setExpanded((previous) => {
@@ -64,15 +66,18 @@ export function useTocExpansion({
     }
 
     const groupId = group.item.id;
-    autoExpandedRef.current = new Set([groupId]);
+    const isManual = manualExpandedRef.current.has(groupId);
+    autoExpandedRef.current = isManual ? new Set() : new Set([groupId]);
 
     setExpanded((previous) => {
       const next = new Set(previous);
       let changed = false;
       for (const id of previousAuto) {
-        if (id !== groupId && next.delete(id)) changed = true;
+        if (id !== groupId && !manualExpandedRef.current.has(id) && next.delete(id)) {
+          changed = true;
+        }
       }
-      if (!next.has(groupId)) {
+      if (!isManual && !next.has(groupId)) {
         next.add(groupId);
         changed = true;
       }
@@ -80,15 +85,21 @@ export function useTocExpansion({
     });
   }, [activeId, enabled, groups, collapseAutoGroups]);
 
-  const toggleGroup = useCallback((id: string) => {
-    autoExpandedRef.current.delete(id);
-    setExpanded((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const toggleGroup = useCallback(
+    (id: string) => {
+      autoExpandedRef.current.delete(id);
+      if (expanded.has(id)) manualExpandedRef.current.delete(id);
+      else manualExpandedRef.current.add(id);
+
+      setExpanded((previous) => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [expanded],
+  );
 
   return { expanded, expandGroup, toggleGroup };
 }
