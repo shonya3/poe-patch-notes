@@ -238,19 +238,27 @@ export function extractForumName(html: string): string | null {
 export interface ForumListing {
   threads: ThreadLink[];
   forumName: string | null;
+  hasNextPage: boolean;
 }
 
 const THREAD_ROW_RE = /<td class="thread">([\s\S]*?)<\/td>/g;
 const THREAD_TITLE_RE = /<div class="title">\s*<a\b([^>]*)>([\s\S]*?)<\/a>/;
 const THREAD_DATE_RE = /<span class="post_date">([\s\S]*?)<\/span>/;
 const THREAD_AUTHOR_RE = /class="[^"]*post_by_account[^"]*"[^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>/;
+const LISTING_PAGINATION_RE = /<div class="pagination">([\s\S]*?)<\/div>/;
+
+/** The bottom pagination links to the next page only when one exists. */
+function listingHasNextPage(html: string, page: number): boolean {
+  const pagination = LISTING_PAGINATION_RE.exec(html)?.[1] ?? "";
+  return new RegExp(`/page/${page + 1}(?=["'])`).test(pagination);
+}
 
 /**
  * Parses a forum listing page without building a DOM. The list markup is
  * simple and stable, and a regex pass is ~30x cheaper than node-html-parser
  * on the 80 KB listing pages (which used to be parsed twice per request).
  */
-export function parseForumListing(html: string, lang: Lang = "en"): ForumListing {
+export function parseForumListing(html: string, lang: Lang = "en", page = 1): ForumListing {
   const threads: ThreadLink[] = [];
   const seen = new Set<string>();
 
@@ -275,7 +283,11 @@ export function parseForumListing(html: string, lang: Lang = "en"): ForumListing
     });
   }
 
-  return { threads, forumName: extractForumName(html) };
+  return {
+    threads,
+    forumName: extractForumName(html),
+    hasNextPage: listingHasNextPage(html, page),
+  };
 }
 
 export function parseThreadList(html: string, lang: Lang = "en"): ThreadLink[] {
@@ -658,6 +670,15 @@ export function parsePoe2Post(json: unknown): Poe2Post {
     subforumId: tagId ? `poe2-${tagId}` : null,
     subforumName: tagTitle,
   };
+}
+
+/** Reads the total number of posts matching the listing query, if the API reports it. */
+export function parsePoe2PageTotal(json: unknown): number | null {
+  const root = asRecord(json);
+  const meta = asRecord(root?.meta);
+  const pagination = asRecord(meta?.pagination);
+  const total = pagination?.total;
+  return typeof total === "number" && Number.isFinite(total) ? total : null;
 }
 
 export function parsePoe2ThreadList(json: unknown): ThreadLink[] {

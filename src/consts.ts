@@ -2,7 +2,7 @@
  * Bump when the parser or cached payload shape changes. Every cache name is
  * suffixed with it, so a bump abandons forum, thread and SSR entries at once.
  */
-export const CACHE_VERSION = 15;
+export const CACHE_VERSION = 16;
 
 /** Cache lifetimes in seconds. Set a value to 1 while testing cache misses. */
 export const CACHE_TTL = {

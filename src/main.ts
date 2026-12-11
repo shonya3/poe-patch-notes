@@ -12,7 +12,8 @@ export default {
 
     if (import.meta.env.PROD && request.method === "GET" && url.pathname.startsWith("/thread/")) {
       const cache = await caches.open(CACHE_NAMES.ssr);
-      const cacheKey = url.origin + url.pathname;
+      // `lang` changes the rendered breadcrumb, so it must be part of the key.
+      const cacheKey = url.origin + url.pathname + url.search;
 
       const cached = await cache.match(cacheKey);
       if (cached) {

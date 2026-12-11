@@ -39,11 +39,17 @@ const FORUM_GROUPS = [
     forums: [
       {
         name: "News",
-        opts: [{ id: "poe2-announcement", lang: "en" }],
+        opts: [
+          { id: "poe2-announcement", lang: "en" },
+          { id: "poe2-announcement", lang: "ru" },
+        ],
       },
       {
         name: "Patch Notes",
-        opts: [{ id: "poe2-patch-notes", lang: "en" }],
+        opts: [
+          { id: "poe2-patch-notes", lang: "en" },
+          { id: "poe2-patch-notes", lang: "ru" },
+        ],
       },
     ],
   },

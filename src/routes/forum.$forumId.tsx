@@ -21,7 +21,7 @@ export const Route = createFileRoute("/forum/$forumId")({
 });
 
 function ForumPage() {
-  const { threads, forumName, forumId, page, lang } = Route.useLoaderData();
+  const { threads, forumName, forumId, page, lang, hasNextPage } = Route.useLoaderData();
 
   const label = forumName ?? `Forum ${forumId}`;
   return (
@@ -46,16 +46,20 @@ function ForumPage() {
           </li>
         ))}
       </ul>
-      <div className={styles.pagination}>
-        {page > 1 && (
-          <Link to="/forum/$forumId" params={{ forumId }} search={{ page: page - 1, lang }}>
-            ← Previous
-          </Link>
-        )}
-        <Link to="/forum/$forumId" params={{ forumId }} search={{ page: page + 1, lang }}>
-          Next →
-        </Link>
-      </div>
+      {(page > 1 || hasNextPage) && (
+        <div className={styles.pagination}>
+          {page > 1 && (
+            <Link to="/forum/$forumId" params={{ forumId }} search={{ page: page - 1, lang }}>
+              ← Previous
+            </Link>
+          )}
+          {hasNextPage && (
+            <Link to="/forum/$forumId" params={{ forumId }} search={{ page: page + 1, lang }}>
+              Next →
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

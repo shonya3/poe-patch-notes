@@ -13,7 +13,7 @@ export const Route = createFileRoute("/thread/$threadId")({
   loaderDeps: ({ search: { lang } }) => ({ lang }),
   loader: async ({ params, deps }) => {
     return {
-      ...(await getThreadContentFn({ data: { threadId: params.threadId } })),
+      ...(await getThreadContentFn({ data: { threadId: params.threadId, lang: deps.lang } })),
       lang: deps.lang,
     };
   },

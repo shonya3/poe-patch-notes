@@ -3,6 +3,7 @@ import {
   cleanThreadHtml,
   parseForumDate,
   parseForumListing,
+  parsePoe2PageTotal,
   parsePoe2Post,
   parsePoe2ThreadList,
   parseThreadList,
@@ -76,7 +77,22 @@ describe("parseForumListing", () => {
         },
       ],
       forumName: "Patch Notes",
+      hasNextPage: false,
     });
+  });
+
+  it("detects a next page from the bottom pagination", () => {
+    const html = `
+      ${LISTING_HTML}
+      <div class="pagination">
+        <a class="current" href="/forum/view-forum/2272/page/1">1</a>
+        <a href="/forum/view-forum/2272/page/2">2</a>
+        <a href="/forum/view-forum/2272/page/2">Next</a>
+      </div>
+    `;
+
+    expect(parseForumListing(html).hasNextPage).toBe(true);
+    expect(parseForumListing(html, "en", 2).hasNextPage).toBe(false);
   });
 
   it("keeps the array-only API for legacy callers", () => {
@@ -100,6 +116,7 @@ describe("parseForumListing", () => {
         },
       ],
       forumName: "Списки изменений",
+      hasNextPage: false,
     });
   });
 });
@@ -457,5 +474,12 @@ describe("parsePoe2ThreadList", () => {
         author: "Stacey_GGG#0000",
       },
     ]);
+  });
+
+  it("reads the total post count used for pagination", () => {
+    expect(parsePoe2PageTotal({ meta: { pagination: { total: 12 } } })).toBe(12);
+    expect(parsePoe2PageTotal({ meta: { pagination: { total: 0 } } })).toBe(0);
+    expect(parsePoe2PageTotal({ meta: {} })).toBeNull();
+    expect(parsePoe2PageTotal(null)).toBeNull();
   });
 });
