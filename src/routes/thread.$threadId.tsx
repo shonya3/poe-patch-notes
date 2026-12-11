@@ -48,7 +48,7 @@ function ThreadPage() {
           </Link>
         )}
         <a href={forumUrl} className="forum-link" target="_blank">
-          View on forum →
+          {lang === "ru" ? "Посмотреть на форуме →" : "View on forum →"}
         </a>
         <div dangerouslySetInnerHTML={contentHtml} />
       </div>

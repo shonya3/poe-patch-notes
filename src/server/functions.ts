@@ -16,7 +16,7 @@ const FORUM_BASES = {
   ru: "https://ru.pathofexile.com/forum",
 } as const;
 const POE2_API_BASE = "https://pathofexile2.com/internal-api/community";
-const POE2_WEB_BASE = "https://pathofexile2.com/community/post";
+const POE2_WEB_BASE = "https://pathofexile2.com";
 const POE2_TAG_NAMES: Record<"en" | "ru", Record<string, string>> = {
   en: { announcement: "News", "patch-notes": "Patch Notes" },
   ru: { announcement: "Новости", "patch-notes": "Списки изменений" },
@@ -93,7 +93,7 @@ async function fetchPoe2ThreadContent(threadId: string, lang: "en" | "ru") {
   const locale = poe2Locale(lang);
   const localeQuery = locale ? `?locale=${locale}` : "";
   const apiUrl = `${POE2_API_BASE}/posts/${postId}${localeQuery}`;
-  const forumUrl = `${POE2_WEB_BASE}/${postId}`;
+  const forumUrl = `${POE2_WEB_BASE}${lang === "ru" ? "/ru" : ""}/community/post/${postId}`;
   const cache = await caches.open(CACHE_NAMES.thread);
 
   const cached = await cache.match(apiUrl);
