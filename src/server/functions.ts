@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { CACHE_NAMES, CACHE_TTL, cacheControl } from "../consts";
 import {
   cleanThreadHtml,
-  extractForumName,
+  parseForumListing,
   parsePoe2Post,
   parsePoe2ThreadList,
-  parseThreadList,
   type TocItem,
   type ThreadLink,
 } from "./parser";
@@ -46,7 +46,7 @@ async function fetchPoe2ForumThreads(
 ): Promise<{ threads: ThreadLink[]; forumName: string | null }> {
   const offset = (page - 1) * POE2_POSTS_PER_PAGE;
   const url = `${POE2_API_BASE}/posts?limit=${POE2_POSTS_PER_PAGE}&offset=${offset}&sort=new&tags%5B%5D=${encodeURIComponent(tagId)}`;
-  const cache = await caches.open("parsed-forum");
+  const cache = await caches.open(CACHE_NAMES.forum);
 
   const cached = await cache.match(url);
   if (cached) {
@@ -63,7 +63,7 @@ async function fetchPoe2ForumThreads(
   const threads = parsePoe2ThreadList(json);
   const forumName = POE2_TAG_NAMES[tagId] ?? tagId;
   const cachedRes = new Response(JSON.stringify({ threads, forumName }), {
-    headers: { "Cache-Control": "public, s-maxage=10" },
+    headers: { "Cache-Control": cacheControl(CACHE_TTL.forumListing) },
   });
   await cache.put(url, cachedRes);
   console.log(`[forum-cache] STORE ${stripHost(url)}`);
@@ -76,7 +76,7 @@ async function fetchPoe2ThreadContent(threadId: string) {
 
   const apiUrl = `${POE2_API_BASE}/posts/${postId}`;
   const forumUrl = `${POE2_WEB_BASE}/${postId}`;
-  const cache = await caches.open("parsed-thread-v7");
+  const cache = await caches.open(CACHE_NAMES.thread);
 
   const cached = await cache.match(apiUrl);
   if (cached) {
@@ -103,7 +103,7 @@ async function fetchPoe2ThreadContent(threadId: string) {
     title: parsed.title,
   };
   const cachedRes = new Response(JSON.stringify(payload), {
-    headers: { "Cache-Control": "public, s-maxage=7200" },
+    headers: { "Cache-Control": cacheControl(CACHE_TTL.threadContent) },
   });
   await cache.put(apiUrl, cachedRes);
   console.log(`[thread-cache] STORE ${stripHost(apiUrl)} (${parsed.html.length} B)`);
@@ -121,7 +121,7 @@ async function fetchForumThreads(
 
   const base = FORUM_BASES[lang];
   const url = `${base}/view-forum/${forumId}?page=${page}`;
-  const cache = await caches.open("parsed-forum");
+  const cache = await caches.open(CACHE_NAMES.forum);
 
   const cached = await cache.match(url);
   if (cached) {
@@ -135,10 +135,9 @@ async function fetchForumThreads(
 
   console.log(`[forum-cache] MISS ${stripHost(url)}`);
   const raw = await fetchForumHtml(url);
-  const threads = parseThreadList(raw, lang);
-  const forumName = extractForumName(raw);
+  const { threads, forumName } = parseForumListing(raw, lang);
   const cachedRes = new Response(JSON.stringify({ threads, forumName }), {
-    headers: { "Cache-Control": "public, s-maxage=10" },
+    headers: { "Cache-Control": cacheControl(CACHE_TTL.forumListing) },
   });
   await cache.put(url, cachedRes);
   console.log(`[forum-cache] STORE ${stripHost(url)}`);
@@ -247,7 +246,7 @@ export const getThreadContentFn = createServerFn({ method: "GET" })
     }
 
     const url = `${FORUM_BASES.en}/view-thread/${data.threadId}`;
-    const cache = await caches.open("parsed-thread-v7");
+    const cache = await caches.open(CACHE_NAMES.thread);
 
     const cached = await cache.match(url);
     if (cached) {
@@ -269,7 +268,7 @@ export const getThreadContentFn = createServerFn({ method: "GET" })
     const cachedRes = new Response(
       JSON.stringify({ content, toc, subforumId, subforumName, title }),
       {
-        headers: { "Cache-Control": "public, s-maxage=7200" },
+        headers: { "Cache-Control": cacheControl(CACHE_TTL.threadContent) },
       },
     );
     await cache.put(url, cachedRes);

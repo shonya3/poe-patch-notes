@@ -1,7 +1,6 @@
 import handler from "@tanstack/react-start/server-entry";
 import { getSubforumThreads } from "./api/threads";
-
-const CACHE_SSR = "SSR_CACHE";
+import { CACHE_NAMES, CACHE_TTL, cacheControl } from "./consts";
 
 export default {
   async fetch(request: Request, _env: Env): Promise<Response> {
@@ -12,7 +11,7 @@ export default {
     }
 
     if (import.meta.env.PROD && request.method === "GET" && url.pathname.startsWith("/thread/")) {
-      const cache = await caches.open(CACHE_SSR);
+      const cache = await caches.open(CACHE_NAMES.ssr);
       const cacheKey = url.origin + url.pathname;
 
       const cached = await cache.match(cacheKey);
@@ -26,7 +25,7 @@ export default {
       if (response.status === 200) {
         const body = await response.clone().text();
         const cachedRes = new Response(body, response);
-        cachedRes.headers.set("Cache-Control", "public, s-maxage=30");
+        cachedRes.headers.set("Cache-Control", cacheControl(CACHE_TTL.ssrPage));
         await cache.put(cacheKey, cachedRes);
         console.log("[ssr-cache] STORE", url.pathname, body.length);
       }

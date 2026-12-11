@@ -188,46 +188,98 @@ export interface ThreadLink {
   author: string | null;
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  middot: "·",
+  times: "×",
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]+);/gi, (match, entity: string) => {
+    if (entity[0] === "#") {
+      const code =
+        entity[1].toLowerCase() === "x"
+          ? Number.parseInt(entity.slice(2), 16)
+          : Number.parseInt(entity.slice(1), 10);
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+  });
+}
+
+/** Strips tags and decodes the handful of entities the forum emits in list text. */
+function textFromHtml(html: string): string {
+  return decodeEntities(html.replace(/<[^>]*>/g, "")).trim();
+}
+
 export function extractForumName(html: string): string | null {
-  const root = parse(html);
-  const breadcrumb = root.querySelector("div.breadcrumb");
+  const breadcrumb = /<div class="breadcrumb">([\s\S]*?)<\/div>/.exec(html);
   if (!breadcrumb) return null;
-  const span = breadcrumb.querySelector("span.separator");
-  if (!span) {
-    const txt = breadcrumb.text.trim();
-    return txt || null;
+  const inner = breadcrumb[1];
+  const separator = /<span class="separator">[\s\S]*?<\/span>/.exec(inner);
+  if (!separator) return textFromHtml(inner) || null;
+  return textFromHtml(inner.slice(separator.index + separator[0].length)) || null;
+}
+
+export interface ForumListing {
+  threads: ThreadLink[];
+  forumName: string | null;
+}
+
+const THREAD_ROW_RE = /<td class="thread">([\s\S]*?)<\/td>/g;
+const THREAD_TITLE_RE = /<div class="title">\s*<a\b([^>]*)>([\s\S]*?)<\/a>/;
+const THREAD_DATE_RE = /<span class="post_date">([\s\S]*?)<\/span>/;
+const THREAD_AUTHOR_RE = /class="[^"]*post_by_account[^"]*"[^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>/;
+
+/**
+ * Parses a forum listing page without building a DOM. The list markup is
+ * simple and stable, and a regex pass is ~30x cheaper than node-html-parser
+ * on the 80 KB listing pages (which used to be parsed twice per request).
+ */
+export function parseForumListing(html: string, lang: Lang = "en"): ForumListing {
+  const threads: ThreadLink[] = [];
+  const seen = new Set<string>();
+
+  for (const row of html.matchAll(THREAD_ROW_RE)) {
+    const block = row[1];
+    const title = THREAD_TITLE_RE.exec(block);
+    if (!title) continue;
+
+    const href = /href="([^"]*)"/.exec(title[1])?.[1] ?? "";
+    const id = /view-thread\/(\d+)/.exec(href)?.[1];
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+
+    const dateStr = textFromHtml(THREAD_DATE_RE.exec(block)?.[1] ?? "").replace(/^,\s*/, "");
+    const authorHtml = THREAD_AUTHOR_RE.exec(block)?.[1];
+
+    threads.push({
+      id,
+      title: textFromHtml(title[2]),
+      createdAt: dateStr ? parseForumDate(lang, dateStr) : "",
+      author: authorHtml === undefined ? null : textFromHtml(authorHtml) || null,
+    });
   }
-  const idx = breadcrumb.innerHTML.indexOf("</span>");
-  if (idx === -1) return null;
-  const after = breadcrumb.innerHTML.slice(idx + "</span>".length).trim();
-  const name = after.replace(/<[^>]+>/g, "").trim();
-  return name || null;
+
+  return { threads, forumName: extractForumName(html) };
 }
 
 export function parseThreadList(html: string, lang: Lang = "en"): ThreadLink[] {
-  const root = parse(html);
-  const seen = new Set<string>();
-
-  return Array.from(root.querySelectorAll("td.thread"))
-    .map((row): ThreadLink | null => {
-      const link = row.querySelector(".title a[href*='view-thread']");
-      if (!link) return null;
-      const href = link.getAttribute("href") || "";
-      const match = href.match(/view-thread\/(\d+)/);
-      if (!match) return null;
-      const id = match[1];
-      if (seen.has(id)) return null;
-      seen.add(id);
-
-      const dateEl = row.querySelector(".postBy .post_date");
-      const dateStr = dateEl ? dateEl.text.trim().replace(/^,\s*/, "") : "";
-      const createdAt = dateStr ? parseForumDate(lang, dateStr) : "";
-      const authorEl = row.querySelector(".post_by_account a");
-      const author = authorEl ? authorEl.text.trim() : null;
-
-      return { id, title: link.text.trim(), createdAt, author };
-    })
-    .filter((t): t is ThreadLink => t !== null);
+  return parseForumListing(html, lang).threads;
 }
 
 const EN_MONTHS = [

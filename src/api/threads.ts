@@ -1,4 +1,5 @@
-import { parseThreadList, type ThreadLink } from "../server/parser";
+import { CACHE_NAMES, CACHE_TTL, cacheControl } from "../consts";
+import { parseForumListing, type ThreadLink } from "../server/parser";
 
 const FORUM_BASE: Record<string, string> = {
   en: "https://www.pathofexile.com/forum",
@@ -23,8 +24,8 @@ const jsonHeaders = {
  * title, author }] }`. The response includes CORS headers (`access-control-
  * allow-origin: *`).
  *
- * Cache (`parsed-forum`, TTL 10s) keyed by the full forum URL. On HIT
- * the pre-parsed `ThreadLink[]` is returned without re-fetching.
+ * Cache (`CACHE_NAMES.forum`, TTL `CACHE_TTL.forumListing`) keyed by the full forum
+ * URL. On HIT the pre-parsed `ThreadLink[]` is returned without re-fetching.
  *
  * Query params:
  *   subforum — forum ID or name (default "2212")
@@ -37,7 +38,7 @@ export async function getSubforumThreads(url: URL): Promise<Response> {
   const subforum = url.searchParams.get("subforum") || "2212";
   const page = url.searchParams.get("page") || "1";
   const poeUrl = `${base}/view-forum/${subforum}?page=${page}`;
-  const cache = await caches.open("parsed-forum");
+  const cache = await caches.open(CACHE_NAMES.forum);
 
   const cached = await cache.match(poeUrl);
   if (cached) {
@@ -53,11 +54,11 @@ export async function getSubforumThreads(url: URL): Promise<Response> {
 
   console.log("[api] MISS", poeUrl);
   const raw = await fetchForumHtml(poeUrl);
-  const rawThreads = parseThreadList(raw, lang);
+  const { threads: rawThreads } = parseForumListing(raw, lang);
   await cache.put(
     poeUrl,
     new Response(JSON.stringify({ threads: rawThreads }), {
-      headers: { "Cache-Control": "public, s-maxage=10" },
+      headers: { "Cache-Control": cacheControl(CACHE_TTL.forumListing) },
     }),
   );
   const threads = rawThreads.map((t) => ({

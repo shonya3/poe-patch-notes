@@ -2,11 +2,107 @@ import { describe, it, expect } from "vitest";
 import {
   cleanThreadHtml,
   parseForumDate,
+  parseForumListing,
   parsePoe2Post,
   parsePoe2ThreadList,
+  parseThreadList,
   proseMirrorToHtml,
   type ProseMirrorNode,
 } from "./parser";
+
+const LISTING_HTML = `
+<div class="breadcrumb"><a href="&#x2F;forum">Forum Index</a><span class="separator">»</span>Patch Notes</div>
+<table><tbody>
+  <tr class="even">
+    <td class="flags first"></td>
+    <td class="thread">
+      <div class="thread_title">
+        <div class="title">
+          <a href="/forum/view-thread/4021247">3.30.0e Patch Notes &amp; Hotfixes</a>
+        </div>
+        <div class="forum_pagination"><a class="first" href="/forum/view-thread/4021247/page/1">1</a><a href="/forum/view-thread/4021247/page/2">2</a></div>
+        <div class="postBy">
+          <span class="profile-link staff post_by_account"><a href="/account/view-profile/Adam_GGG-0000">Adam_GGG</a></span><span class="post_date">, Nov 30, 2026, 2:27:23 AM</span>
+        </div>
+      </div>
+    </td>
+    <td class="views"></td>
+    <td class="last_post"><div class="post_date"><a href="/forum/view-post/26918577">Dec 9, 2026, 12:42:06 PM</a></div></td>
+  </tr>
+  <tr>
+    <td class="thread">
+      <div class="thread_title">
+        <div class="title"><a href="/forum/view-thread/4021247">Duplicate</a></div>
+        <div class="postBy"><span class="post_date">, Nov 29, 2026, 1:00:00 PM</span></div>
+      </div>
+    </td>
+  </tr>
+  <tr>
+    <td class="thread">
+      <div class="thread_title">
+        <div class="title"><a href="/forum/view-thread/4019056">PoE&#39;s Changes</a></div>
+        <div class="postBy">
+          <span class="profile-link post_by_account challenges-completed"><a href="/account/view-profile/Iusia-0560">Iusia#0560</a></span><span class="post_date">, Nov 28, 2026, 9:05:03 AM</span>
+        </div>
+      </div>
+    </td>
+  </tr>
+  <tr>
+    <td class="thread"><p>No title link</p></td>
+  </tr>
+  <tr>
+    <td class="thread">
+      <div class="title"><a href="/forum/view-thread/not-a-number">Bad id</a></div>
+    </td>
+  </tr>
+</tbody></table>
+`;
+
+describe("parseForumListing", () => {
+  it("extracts threads and the forum name in one pass", () => {
+    expect(parseForumListing(LISTING_HTML)).toEqual({
+      threads: [
+        {
+          id: "4021247",
+          title: "3.30.0e Patch Notes & Hotfixes",
+          createdAt: "2026-11-30T02:27:23.000Z",
+          author: "Adam_GGG",
+        },
+        {
+          id: "4019056",
+          title: "PoE's Changes",
+          createdAt: "2026-11-28T09:05:03.000Z",
+          author: "Iusia#0560",
+        },
+      ],
+      forumName: "Patch Notes",
+    });
+  });
+
+  it("keeps the array-only API for legacy callers", () => {
+    expect(parseThreadList(LISTING_HTML)).toEqual(parseForumListing(LISTING_HTML).threads);
+  });
+
+  it("parses Russian dates and breadcrumb names", () => {
+    const html = `
+      <div class="breadcrumb"><a href="&#x2F;forum">Forum Index</a><span class="separator">»</span>Списки изменений</div>
+      <td class="thread">
+        <div class="title"><a href="/forum/view-thread/123">3.30.0e</a></div>
+        <div class="postBy"><span class="post_date">, 31 мая 2026 г., 10:22:41</span></div>
+      </td>`;
+    expect(parseForumListing(html, "ru")).toEqual({
+      threads: [
+        {
+          id: "123",
+          title: "3.30.0e",
+          createdAt: "2026-05-31T10:22:41.000Z",
+          author: null,
+        },
+      ],
+      forumName: "Списки изменений",
+    });
+  });
+});
 
 describe("cleanThreadHtml", () => {
   function tocHrefs(html: string): Record<string, string> {

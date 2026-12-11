@@ -1,3 +1,32 @@
+/**
+ * Bump when the parser or cached payload shape changes. Every cache name is
+ * suffixed with it, so a bump abandons forum, thread and SSR entries at once.
+ */
+export const CACHE_VERSION = 15;
+
+/** Cache lifetimes in seconds. Set a value to 1 while testing cache misses. */
+export const CACHE_TTL = {
+  /** Parsed forum listings: home/latest feed and /forum pages. */
+  forumListing: 60,
+  /** Parsed thread content (HTML + TOC). */
+  threadContent: 7200,
+  /** Server-rendered /thread/:id HTML. */
+  ssrPage: 3600,
+};
+
+/** Versioned Cache API bucket names. */
+export const CACHE_NAMES = {
+  /** Parsed forum listings: home/latest feed, /forum pages, /api/threads. */
+  forum: `parsed-forum-v${CACHE_VERSION}`,
+  /** Parsed thread content (HTML + TOC). */
+  thread: `parsed-thread-v${CACHE_VERSION}`,
+  /** Server-rendered /thread/:id HTML. */
+  ssr: `ssr-v${CACHE_VERSION}`,
+};
+
+/** Builds the Cache-Control header used for Cache API entries. */
+export const cacheControl = (seconds: number) => `public, s-maxage=${seconds}`;
+
 export const PATCH_NOTES_0_5_EN_THREAD_ID = "3932540";
 export const PATCH_NOTES_0_5_RU_THREAD_ID = "3932617";
 export const PATCH_NOTES_0_5_THREAD_IDS = [
