@@ -10,7 +10,15 @@ import styles from "./MobileToc.module.css";
 const isModifiedClick = (event: React.MouseEvent) =>
   event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: string }) {
+export function MobileToc({
+  items,
+  activeId,
+  showComments = false,
+}: {
+  items: TocItem[];
+  activeId: string;
+  showComments?: boolean;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -260,6 +268,15 @@ export function MobileToc({ items, activeId }: { items: TocItem[]; activeId: str
           />
 
           <div className={styles.footer}>
+            {showComments && (
+              <a
+                href="#comments"
+                className={styles.commentsLink}
+                onClick={(event) => selectFromLink(event, "comments")}
+              >
+                Show Comments
+              </a>
+            )}
             <button type="button" className={styles.backToTop} onClick={scrollToTop}>
               ↑ Back to top
             </button>

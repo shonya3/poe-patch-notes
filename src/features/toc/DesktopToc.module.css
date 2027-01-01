@@ -40,6 +40,21 @@
   scrollbar-gutter: stable;
 }
 
+.commentsLink {
+  flex-shrink: 0;
+  margin-top: 10px;
+  padding: 10px 0 0 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.commentsLink:hover {
+  text-decoration: underline;
+}
+
 .tocLink {
   display: block;
   font-size: 13px;
@@ -131,4 +146,3 @@
 .chevronOpen {
   transform: rotate(90deg);
 }
-

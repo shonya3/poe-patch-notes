@@ -392,7 +392,8 @@ export interface ProseMirrorNode {
   marks?: ProseMirrorMark[];
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+/** Reads a JSON object without throwing; other JSON types return null. */
+export function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
@@ -636,6 +637,12 @@ export function proseMirrorToHtml(doc: ProseMirrorNode): { html: string; toc: To
   return { html, toc: ctx.toc };
 }
 
+/** Renders a ProseMirror document from an API JSON field, or empty output when absent. */
+export function parseProseMirrorContent(value: unknown): { html: string; toc: TocItem[] } {
+  const node = asNode(value);
+  return node ? proseMirrorToHtml(node) : { html: "", toc: [] };
+}
+
 function parseIsoDate(value: unknown): string {
   if (typeof value !== "string") return "";
   const date = new Date(value);
@@ -654,8 +661,7 @@ export function parsePoe2Post(json: unknown): Poe2Post {
   const root = asRecord(json);
   if (!root) return { title: null, html: "", toc: [], subforumId: null, subforumName: null };
   const data = asRecord(root.data) ?? root;
-  const content = asNode(data.content);
-  const { html, toc } = content ? proseMirrorToHtml(content) : { html: "", toc: [] as TocItem[] };
+  const { html, toc } = parseProseMirrorContent(data.content);
   const title = typeof data.title === "string" ? data.title.trim() || null : null;
 
   const tags = Array.isArray(data.tags) ? data.tags : data.tags ? [data.tags] : [];

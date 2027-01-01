@@ -19,7 +19,15 @@ interface TocMetrics {
   links: Map<string, LinkMetrics>;
 }
 
-export function DesktopToc({ items, activeId }: { items: TocItem[]; activeId: string }) {
+export function DesktopToc({
+  items,
+  activeId,
+  showComments = false,
+}: {
+  items: TocItem[];
+  activeId: string;
+  showComments?: boolean;
+}) {
   const linksRef = useRef<HTMLElement>(null);
   const metricsRef = useRef<TocMetrics | null>(null);
   // Mirror `nav.scrollTop` so section changes never have to read layout.
@@ -203,6 +211,19 @@ export function DesktopToc({ items, activeId }: { items: TocItem[]; activeId: st
               })
             : items.map(renderLink)}
         </nav>
+        {showComments && (
+          <a
+            href="#comments"
+            className={styles.commentsLink}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              scrollToHeading("comments");
+            }}
+          >
+            Show Comments
+          </a>
+        )}
       </div>
     </aside>
   );

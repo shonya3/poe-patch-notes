@@ -265,6 +265,25 @@
   border-top: 1px solid var(--border);
 }
 
+.commentsLink {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.commentsLink:hover {
+  background: color-mix(in srgb, var(--link) 16%, transparent);
+}
+
 .backToTop {
   width: 100%;
   min-height: 44px;

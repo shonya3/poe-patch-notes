@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { fallback, object, picklist } from "valibot";
-import { getThreadContentFn } from "~/server/functions";
+import { getThreadCommentsFn, getThreadContentFn } from "~/server/functions";
+import { CommentsSection } from "~/features/comments/CommentsSection";
 import { Toc } from "~/features/toc/Toc";
 import { PATCH_NOTES_0_5_THREAD_IDS } from "~/consts";
 import threadProseCss from "./thread-prose.css?url";
@@ -12,9 +13,17 @@ export const Route = createFileRoute("/thread/$threadId")({
   validateSearch: ThreadSearchSchema,
   loaderDeps: ({ search: { lang } }) => ({ lang }),
   loader: async ({ params, deps }) => {
+    const commentsPromise = params.threadId.startsWith("poe2-")
+      ? getThreadCommentsFn({ data: { threadId: params.threadId, offset: 0 } }).catch((error) => {
+          console.error(`[comments] initial load failed for ${params.threadId}`, error);
+          return null;
+        })
+      : null;
+
     return {
       ...(await getThreadContentFn({ data: { threadId: params.threadId, lang: deps.lang } })),
       lang: deps.lang,
+      commentsPromise,
     };
   },
   component: ThreadPage,
@@ -30,7 +39,9 @@ export const Route = createFileRoute("/thread/$threadId")({
 });
 
 function ThreadPage() {
-  const { content, toc, forumUrl, subforumId, subforumName, lang } = Route.useLoaderData();
+  const { threadId } = Route.useParams();
+  const { content, toc, forumUrl, subforumId, subforumName, lang, commentsPromise } =
+    Route.useLoaderData();
 
   const contentHtml = useMemo(() => ({ __html: content }), [content]);
 
@@ -51,8 +62,11 @@ function ThreadPage() {
           {lang === "ru" ? "Посмотреть на форуме →" : "View on forum →"}
         </a>
         <div dangerouslySetInnerHTML={contentHtml} />
+        {commentsPromise && (
+          <CommentsSection threadId={threadId} lang={lang} commentsPromise={commentsPromise} />
+        )}
       </div>
-      {toc.length > 0 && <Toc items={toc} />}
+      {toc.length > 0 && <Toc items={toc} showComments={commentsPromise !== null} />}
     </div>
   );
 }

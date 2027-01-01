@@ -9,7 +9,18 @@ import {
   type TocItem,
   type ThreadLink,
 } from "./parser";
-import { fallback, object, pipe, string, minLength, number, minValue, picklist } from "valibot";
+import { parsePoe2Comments, type Poe2Comment } from "../features/comments/parser";
+import {
+  fallback,
+  integer,
+  object,
+  pipe,
+  string,
+  minLength,
+  number,
+  minValue,
+  picklist,
+} from "valibot";
 
 const FORUM_BASES = {
   en: "https://www.pathofexile.com/forum",
@@ -25,6 +36,8 @@ const POE2_TAG_NAMES: Record<"en" | "ru", Record<string, string>> = {
 const poe2Locale = (lang: "en" | "ru"): string | null => (lang === "ru" ? "ru_RU" : null);
 /** Page size used by the pathofexile2.com community API. */
 const POE2_POSTS_PER_PAGE = 40;
+/** `offset` is a top-level comment offset; the API decides how many fit per response. */
+const POE2_COMMENTS_LIMIT = 30;
 const stripHost = (u: string) => new URL(u).pathname;
 
 async function fetchForumHtml(url: string): Promise<string> {
@@ -270,6 +283,51 @@ const ThreadContentSchema = object({
   threadId: pipe(string(), minLength(1)),
   lang: fallback(picklist(["en", "ru"]), "en"),
 });
+
+export interface ThreadCommentsPage {
+  comments: Poe2Comment[];
+  /** Total number of top-level comments on the post. */
+  total: number;
+  hasMore: boolean;
+  /** Top-level offset to pass to the next request. */
+  nextOffset: number;
+}
+
+async function fetchPoe2Comments(postId: string, offset: number): Promise<ThreadCommentsPage> {
+  const url = `${POE2_API_BASE}/posts/${postId}/comments?limit=${POE2_COMMENTS_LIMIT}&offset=${offset}`;
+  const cache = await caches.open(CACHE_NAMES.comments);
+
+  const cached = await cache.match(url);
+  if (cached) {
+    const json = (await cached.json()) as ThreadCommentsPage;
+    console.log(`[comments-cache] HIT ${stripHost(url)}`);
+    return json;
+  }
+
+  console.log(`[comments-cache] MISS ${stripHost(url)}`);
+  const raw = await fetchPoe2Json(url);
+  const page = parsePoe2Comments(raw, offset);
+  const payload: ThreadCommentsPage = { ...page, nextOffset: offset + page.comments.length };
+  const cachedRes = new Response(JSON.stringify(payload), {
+    headers: { "Cache-Control": cacheControl(CACHE_TTL.comments) },
+  });
+  await cache.put(url, cachedRes);
+  console.log(`[comments-cache] STORE ${stripHost(url)} (${page.comments.length} roots)`);
+  return payload;
+}
+
+const ThreadCommentsSchema = object({
+  threadId: pipe(string(), minLength(1)),
+  offset: pipe(number(), integer(), minValue(0)),
+});
+
+export const getThreadCommentsFn = createServerFn({ method: "GET" })
+  .validator(ThreadCommentsSchema)
+  .handler(async ({ data }) => {
+    const postId = data.threadId.match(/^poe2-(\d+)$/)?.[1];
+    if (!postId) throw new Error(`Comments are only available for PoE2 threads: ${data.threadId}`);
+    return fetchPoe2Comments(postId, data.offset);
+  });
 
 export const getThreadContentFn = createServerFn({ method: "GET" })
   .validator(ThreadContentSchema)
