@@ -1,12 +1,10 @@
 .comment {
   position: relative;
   padding: 12px 0;
-  border-bottom: 1px solid var(--border);
 }
 
 .comment .comment {
   padding: 8px 0 0;
-  border-bottom: 0;
 }
 
 .content {
