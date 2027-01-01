@@ -84,16 +84,11 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--prose-heading-color);
+  border: 0;
   border-radius: 50%;
-  background: var(--bg);
+  background: transparent;
   color: var(--prose-heading-color);
   cursor: pointer;
-}
-
-.expandButton:hover {
-  border-color: var(--prose-heading-color);
-  color: var(--prose-heading-color);
 }
 
 /* Visual hint that the whole thread line is clickable. */
@@ -107,7 +102,6 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--prose-heading-color);
   border-radius: 50%;
   background: var(--bg);
   color: var(--prose-heading-color);
