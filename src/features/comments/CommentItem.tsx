@@ -28,6 +28,7 @@ function CommentItemView({ comment, lang }: CommentItemProps) {
 
   return (
     <li className={styles.comment}>
+      {comment.replies.length > 0 && <span className={styles.threadLine} aria-hidden="true" />}
       <div className={styles.meta}>
         {comment.authorAvatar && !comment.deleted && (
           <img

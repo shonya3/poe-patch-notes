@@ -1,4 +1,5 @@
 .comment {
+  position: relative;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -8,10 +9,37 @@
   border-bottom: 0;
 }
 
+/* Thread line grows out of the bottom of the commenter's avatar. */
+.threadLine {
+  position: absolute;
+  top: 36px;
+  bottom: 0;
+  left: 5px;
+  width: 14px;
+}
+
+.comment .comment .threadLine {
+  top: 32px;
+}
+
+.threadLine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 1px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.threadLine:hover::before {
+  background: var(--prose-heading-color);
+}
+
 .comment .replies {
-  margin: 8px 0 0 4px;
-  padding: 0 0 0 14px;
-  border-left: 2px solid var(--border);
+  margin: 8px 0 0;
+  padding: 0 0 0 32px;
   list-style: none;
 }
 
@@ -72,6 +100,7 @@
 }
 
 .body {
+  margin-left: 32px;
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: break-word;
@@ -87,6 +116,7 @@
 }
 
 .deleted {
+  margin-left: 32px;
   font-size: 13px;
   font-style: italic;
   color: var(--muted);
