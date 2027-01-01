@@ -27,6 +27,19 @@ function PlusIcon() {
   );
 }
 
+function VoteArrow({ down = false }: { down?: boolean }) {
+  return (
+    <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true">
+      <path
+        d={down ? "M4 6.5 1 1.5h6Z" : "M4 1.5 7 6.5H1Z"}
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function CommentItemView({
   comment,
   lang,
@@ -125,7 +138,8 @@ function CommentItemView({
           )}
           {!collapsed && comment.votes !== 0 && (
             <span className={styles.votes} aria-label={text.votes(comment.votes)}>
-              {comment.votes > 0 ? `▲ ${comment.votes}` : `▼ ${Math.abs(comment.votes)}`}
+              <VoteArrow down={comment.votes < 0} />
+              {Math.abs(comment.votes)}
             </span>
           )}
         </div>
