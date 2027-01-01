@@ -14,10 +14,12 @@ function CommentItemView({ comment, lang }: CommentItemProps) {
   const html = useMemo(() => ({ __html: comment.html }), [comment.html]);
 
   const rawAuthor = comment.author.trim();
+  // remove discrimanator part of nickname (#1234)
+  const displayAuthor = rawAuthor.replace(/#\d+$/, "").trim();
   const author =
     comment.deleted && (!rawAuthor || /^deleted user$/i.test(rawAuthor))
       ? text.deletedAuthor
-      : rawAuthor || text.deletedAuthor;
+      : displayAuthor || rawAuthor || text.deletedAuthor;
   const profileUrl =
     !comment.deleted && rawAuthor
       ? `https://www.pathofexile.com/account/view-profile/${encodeURIComponent(rawAuthor)}`
