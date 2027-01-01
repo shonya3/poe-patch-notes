@@ -9,17 +9,23 @@
   border-bottom: 0;
 }
 
+.content {
+  position: relative;
+  display: flow-root;
+}
+
 /* Thread line grows out of the bottom of the commenter's avatar. */
 .threadLine {
   position: absolute;
-  top: 36px;
+  top: 24px;
   bottom: 0;
-  left: 5px;
-  width: 14px;
-}
-
-.comment .comment .threadLine {
-  top: 32px;
+  left: 4px;
+  width: 16px;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .threadLine::before {
@@ -27,7 +33,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 7px;
+  left: 8px;
   width: 1px;
   border-radius: 999px;
   background: var(--border);
@@ -37,28 +43,121 @@
   background: var(--prose-heading-color);
 }
 
+/* Continuation of the parent's threadline alongside its replies. */
+.parentLineSegment {
+  position: absolute;
+  top: -8px;
+  bottom: 0;
+  left: -28px;
+  z-index: 2;
+  width: 16px;
+  cursor: pointer;
+}
+
+.parentLineSegmentLast {
+  bottom: auto;
+  height: 8px;
+}
+
+.parentLineSegment::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.repliesWrap {
+  position: relative;
+  margin-top: 8px;
+}
+
 .comment .replies {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0 0 0 32px;
   list-style: none;
+}
+
+.expandButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--prose-heading-color);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--prose-heading-color);
+  cursor: pointer;
+}
+
+.expandButton:hover {
+  border-color: var(--prose-heading-color);
+  color: var(--prose-heading-color);
+}
+
+/* Visual hint that the whole thread line is clickable. */
+.collapseTip {
+  position: absolute;
+  top: -12px;
+  left: 12.5px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--prose-heading-color);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--prose-heading-color);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 /* Curve the parent thread line into each reply's avatar. */
 .comment .replies > .comment::before {
   content: "";
   position: absolute;
-  top: 4px;
+  top: -8px;
   left: -20px;
   width: 20px;
-  height: 16px;
+  height: 28px;
   border-bottom: 1px solid var(--border);
   border-left: 1px solid var(--border);
-  border-bottom-left-radius: 12px;
+  border-bottom-left-radius: 20px;
   pointer-events: none;
 }
 
-.comment:has(> .threadLine:hover) > .replies > .comment::before {
+.comment:has(> .content > .threadLine:hover) > .content > .threadLine::before,
+.comment:has(> .repliesWrap > .replies > .comment > .parentLineSegment:hover)
+  > .content
+  > .threadLine::before,
+.comment:has(> .content > .threadLine:hover)
+  > .repliesWrap
+  > .replies
+  > .comment
+  > .parentLineSegment::before,
+.comment:has(> .repliesWrap > .replies > .comment > .parentLineSegment:hover)
+  > .repliesWrap
+  > .replies
+  > .comment
+  > .parentLineSegment::before {
+  background: var(--prose-heading-color);
+}
+
+.comment:has(> .content > .threadLine:hover) > .repliesWrap > .replies > .comment::before,
+.comment:has(> .repliesWrap > .replies > .comment > .parentLineSegment:hover)
+  > .repliesWrap
+  > .replies
+  > .comment::before {
   border-color: var(--prose-heading-color);
+}
+
+.collapsed .meta {
+  margin-bottom: 0;
 }
 
 .meta {
@@ -79,6 +178,12 @@
   border-radius: 50%;
   object-fit: cover;
   background: var(--border);
+}
+
+.meta .expandButton {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
 }
 
 .meta .author {

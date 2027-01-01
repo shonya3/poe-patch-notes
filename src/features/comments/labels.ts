@@ -9,6 +9,8 @@ export const commentsText = {
     deletedAuthor: "Deleted user",
     deletedComment: "This comment was deleted.",
     staff: "Staff",
+    collapseReplies: "Collapse replies",
+    expandReplies: "Expand replies",
     votes: (count: number) => `${count} ${count === 1 ? "vote" : "votes"}`,
   },
   ru: {
@@ -21,6 +23,8 @@ export const commentsText = {
     deletedAuthor: "Удалённый пользователь",
     deletedComment: "Комментарий удалён.",
     staff: "Разработчик",
+    collapseReplies: "Свернуть ответы",
+    expandReplies: "Развернуть ответы",
     votes: (count: number) => `Голосов: ${count}`,
   },
 } as const;
